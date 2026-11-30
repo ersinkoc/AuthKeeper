@@ -27,6 +27,16 @@ module.exports = {
       varsIgnorePattern: '^_',
     }],
   },
+  overrides: [
+    {
+      // Tests use loose mocks and assert on values known to exist
+      files: ['tests/**/*'],
+      rules: {
+        '@typescript-eslint/no-explicit-any': 'off',
+        '@typescript-eslint/no-non-null-assertion': 'off',
+      },
+    },
+  ],
   ignorePatterns: [
     'dist',
     'node_modules',

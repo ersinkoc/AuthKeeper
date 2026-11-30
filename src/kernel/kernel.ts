@@ -23,6 +23,12 @@ import {
   type Unsubscribe,
   type AuthEvent,
 } from '../types'
+import type {
+  TokenStoreAPI,
+  TokenDecoderAPI,
+  RefreshEngineAPI,
+  FetchInterceptorAPI,
+} from '../plugins/core'
 
 /**
  * AuthKeeperKernel - Main kernel implementation
@@ -105,19 +111,23 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Delegates to token-store plugin.
    */
   setTokens(tokens: TokenSet): void {
-    const tokenStore = this.pluginRegistry.getApi<any>('token-store')
+    const tokenStore = this.pluginRegistry.getApi<TokenStoreAPI>('token-store')
     if (!tokenStore) {
       throw new AuthError('CONFIG_ERROR', 'token-store plugin not installed')
     }
 
     tokenStore.set(tokens)
 
-    // Emit login event
-    this.emit({
-      type: 'login',
-      tokens,
-      timestamp: Date.now(),
-    })
+    // Emit login event - but not when the refresh engine is storing the
+    // result of a token refresh (that is reported as a 'refresh' event)
+    const refreshEngine = this.pluginRegistry.getApi<RefreshEngineAPI>('refresh-engine')
+    if (refreshEngine?.isApplyingRefresh?.() !== true) {
+      this.emit({
+        type: 'login',
+        tokens,
+        timestamp: Date.now(),
+      })
+    }
 
     // Schedule auto-refresh if enabled
     if (this.options.autoRefresh && !this.isExpired()) {
@@ -131,7 +141,7 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Delegates to token-store plugin.
    */
   getAccessToken(): string | null {
-    const tokenStore = this.pluginRegistry.getApi<any>('token-store')
+    const tokenStore = this.pluginRegistry.getApi<TokenStoreAPI>('token-store')
     if (!tokenStore) {
       return null
     }
@@ -145,7 +155,7 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Delegates to token-store plugin.
    */
   getRefreshToken(): string | null {
-    const tokenStore = this.pluginRegistry.getApi<any>('token-store')
+    const tokenStore = this.pluginRegistry.getApi<TokenStoreAPI>('token-store')
     if (!tokenStore) {
       return null
     }
@@ -157,7 +167,7 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Clear all tokens
    */
   clearTokens(): void {
-    const tokenStore = this.pluginRegistry.getApi<any>('token-store')
+    const tokenStore = this.pluginRegistry.getApi<TokenStoreAPI>('token-store')
     if (tokenStore) {
       tokenStore.clear()
     }
@@ -181,7 +191,7 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Delegates to token-store plugin.
    */
   isExpired(): boolean {
-    const tokenStore = this.pluginRegistry.getApi<any>('token-store')
+    const tokenStore = this.pluginRegistry.getApi<TokenStoreAPI>('token-store')
     if (!tokenStore) {
       return true
     }
@@ -195,7 +205,7 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Delegates to token-store plugin.
    */
   getExpiresAt(): Date | null {
-    const tokenStore = this.pluginRegistry.getApi<any>('token-store')
+    const tokenStore = this.pluginRegistry.getApi<TokenStoreAPI>('token-store')
     if (!tokenStore) {
       return null
     }
@@ -209,7 +219,7 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Delegates to token-store plugin.
    */
   getTimeUntilExpiry(): number | null {
-    const tokenStore = this.pluginRegistry.getApi<any>('token-store')
+    const tokenStore = this.pluginRegistry.getApi<TokenStoreAPI>('token-store')
     if (!tokenStore) {
       return null
     }
@@ -227,7 +237,7 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Delegates to token-decoder plugin.
    */
   decode<T = TokenPayload>(): T | null {
-    const tokenDecoder = this.pluginRegistry.getApi<any>('token-decoder')
+    const tokenDecoder = this.pluginRegistry.getApi<TokenDecoderAPI>('token-decoder')
     if (!tokenDecoder) {
       return null
     }
@@ -241,7 +251,7 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Delegates to token-decoder plugin.
    */
   getClaim<K extends keyof TokenPayload>(key: K): TokenPayload[K] | undefined {
-    const tokenDecoder = this.pluginRegistry.getApi<any>('token-decoder')
+    const tokenDecoder = this.pluginRegistry.getApi<TokenDecoderAPI>('token-decoder')
     if (!tokenDecoder) {
       return undefined
     }
@@ -255,7 +265,7 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Delegates to token-decoder plugin.
    */
   getClaims<K extends keyof TokenPayload>(keys: K[]): Pick<TokenPayload, K> {
-    const tokenDecoder = this.pluginRegistry.getApi<any>('token-decoder')
+    const tokenDecoder = this.pluginRegistry.getApi<TokenDecoderAPI>('token-decoder')
     if (!tokenDecoder) {
       return {} as Pick<TokenPayload, K>
     }
@@ -273,7 +283,7 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Delegates to refresh-engine plugin.
    */
   async refresh(): Promise<TokenSet> {
-    const refreshEngine = this.pluginRegistry.getApi<any>('refresh-engine')
+    const refreshEngine = this.pluginRegistry.getApi<RefreshEngineAPI>('refresh-engine')
     if (!refreshEngine) {
       throw new AuthError('CONFIG_ERROR', 'refresh-engine plugin not installed')
     }
@@ -291,7 +301,7 @@ export class AuthKeeperKernel implements AuthKeeper {
       return
     }
 
-    const refreshEngine = this.pluginRegistry.getApi<any>('refresh-engine')
+    const refreshEngine = this.pluginRegistry.getApi<RefreshEngineAPI>('refresh-engine')
     if (refreshEngine) {
       refreshEngine.scheduleRefresh()
     }
@@ -303,7 +313,7 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Delegates to refresh-engine plugin.
    */
   cancelScheduledRefresh(): void {
-    const refreshEngine = this.pluginRegistry.getApi<any>('refresh-engine')
+    const refreshEngine = this.pluginRegistry.getApi<RefreshEngineAPI>('refresh-engine')
     if (refreshEngine) {
       refreshEngine.cancelScheduledRefresh()
     }
@@ -348,7 +358,7 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Delegates to fetch-interceptor plugin.
    */
   createFetch(options?: FetchInterceptorOptions): AuthFetch {
-    const fetchInterceptor = this.pluginRegistry.getApi<any>('fetch-interceptor')
+    const fetchInterceptor = this.pluginRegistry.getApi<FetchInterceptorAPI>('fetch-interceptor')
     if (!fetchInterceptor) {
       // Return regular fetch if plugin not installed
       return fetch.bind(globalThis)
@@ -363,7 +373,7 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Delegates to fetch-interceptor plugin.
    */
   wrapFetch(fetch: typeof globalThis.fetch): void {
-    const fetchInterceptor = this.pluginRegistry.getApi<any>('fetch-interceptor')
+    const fetchInterceptor = this.pluginRegistry.getApi<FetchInterceptorAPI>('fetch-interceptor')
     if (fetchInterceptor) {
       fetchInterceptor.wrapFetch(fetch)
     }
@@ -447,7 +457,7 @@ export class AuthKeeperKernel implements AuthKeeper {
 
     // Update refresh engine threshold if changed
     if (options.refreshThreshold !== undefined) {
-      const refreshEngine = this.pluginRegistry.getApi<any>('refresh-engine')
+      const refreshEngine = this.pluginRegistry.getApi<RefreshEngineAPI>('refresh-engine')
       if (refreshEngine && refreshEngine.setThreshold) {
         refreshEngine.setThreshold(options.refreshThreshold)
       }

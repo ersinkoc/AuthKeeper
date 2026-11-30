@@ -315,11 +315,13 @@ export interface Plugin {
   type: 'core' | 'optional'
 
   /** Install plugin and return API */
+  // `any` (not `unknown`) is kept so existing plugin APIs stay usable without casts
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   install(kernel: AuthKeeper): any
   /** Uninstall plugin and cleanup */
   uninstall?(): void | Promise<void>
 
-  /** Optional lifecycle hooks */
+  /** Reserved lifecycle hooks; not invoked by the kernel yet */
   hooks?: {
     /** Called before tokens are set */
     beforeSetTokens?: (tokens: TokenSet) => TokenSet | false
@@ -370,15 +372,19 @@ export type RefreshTokenFn = (refreshToken: string) => Promise<TokenSet>
  * Kernel configuration options
  */
 export interface KernelOptions {
-  /** Storage adapter or type */
-  storage: StorageType | StorageAdapter
+  /**
+   * Where tokens are persisted (default: 'memory', i.e. not persisted).
+   * 'localStorage' / 'sessionStorage' / 'cookie' fall back to memory where
+   * unavailable. Persistent storage is readable by any script on the page.
+   */
+  storage?: StorageType | StorageAdapter
   /** Function to refresh tokens */
   refreshToken: RefreshTokenFn
   /** Enable automatic token refresh (default: true) */
   autoRefresh?: boolean
   /** Seconds before expiry to refresh (default: 60) */
   refreshThreshold?: number
-  /** Enable multi-tab sync (default: true) */
+  /** Reserved for multi-tab sync; not implemented yet (currently a no-op) */
   syncTabs?: boolean
   /** Error handler */
   onError?: (error: AuthError) => void
@@ -390,7 +396,7 @@ export interface KernelOptions {
  * Logout options
  */
 export interface LogoutOptions {
-  /** Logout from all tabs */
+  /** Reserved for multi-tab logout; not implemented yet (currently a no-op) */
   allTabs?: boolean
   /** Redirect URL after logout */
   redirect?: string

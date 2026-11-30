@@ -1,16 +1,16 @@
 {
   "name": "@oxog/authkeeper",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Zero-dependency token & auth management toolkit with micro-kernel plugin architecture",
   "author": "Ersin KOÇ",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ersinkoc/authkeeper.git"
+    "url": "git+https://github.com/ersinkoc/AuthKeeper.git"
   },
   "homepage": "https://authkeeper.oxog.dev",
   "bugs": {
-    "url": "https://github.com/ersinkoc/authkeeper/issues"
+    "url": "https://github.com/ersinkoc/AuthKeeper/issues"
   },
   "keywords": [
     "authentication",
@@ -30,30 +30,56 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./plugins": {
-      "types": "./dist/plugins/index.d.ts",
-      "import": "./dist/plugins/index.js",
-      "require": "./dist/plugins/index.cjs"
+      "import": {
+        "types": "./dist/plugins/index.d.ts",
+        "default": "./dist/plugins/index.js"
+      },
+      "require": {
+        "types": "./dist/plugins/index.d.cts",
+        "default": "./dist/plugins/index.cjs"
+      }
     },
     "./react": {
-      "types": "./dist/react/index.d.ts",
-      "import": "./dist/react/index.js",
-      "require": "./dist/react/index.cjs"
+      "import": {
+        "types": "./dist/react/index.d.ts",
+        "default": "./dist/react/index.js"
+      },
+      "require": {
+        "types": "./dist/react/index.d.cts",
+        "default": "./dist/react/index.cjs"
+      }
     },
     "./vue": {
-      "types": "./dist/vue/index.d.ts",
-      "import": "./dist/vue/index.js",
-      "require": "./dist/vue/index.cjs"
+      "import": {
+        "types": "./dist/vue/index.d.ts",
+        "default": "./dist/vue/index.js"
+      },
+      "require": {
+        "types": "./dist/vue/index.d.cts",
+        "default": "./dist/vue/index.cjs"
+      }
     },
     "./svelte": {
-      "types": "./dist/svelte/index.d.ts",
-      "import": "./dist/svelte/index.js",
-      "require": "./dist/svelte/index.cjs"
-    }
+      "import": {
+        "types": "./dist/svelte/index.d.ts",
+        "default": "./dist/svelte/index.js"
+      },
+      "require": {
+        "types": "./dist/svelte/index.d.cts",
+        "default": "./dist/svelte/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
@@ -64,15 +90,17 @@
   "scripts": {
     "dev": "tsup --watch",
     "build": "tsup",
-    "test": "vitest",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint src --ext .ts,.tsx",
+    "test:package": "node scripts/check-package.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "lint": "eslint src tests --ext .ts,.tsx,.js --max-warnings=0",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
-    "prepublishOnly": "npm run build && npm run test:coverage"
+    "check": "npm run lint && npm run typecheck && npm run test:coverage",
+    "prepublishOnly": "npm run check && npm run build && npm run test:package"
   },
-  "dependencies": {},
   "devDependencies": {
     "@testing-library/react": "^14.1.2",
     "@testing-library/svelte": "^4.0.5",

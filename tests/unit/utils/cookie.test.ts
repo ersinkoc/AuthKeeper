@@ -2,14 +2,12 @@
  * Tests for cookie utilities
  */
 
-import { vi } from 'vitest'
 import {
   parseCookies,
   getCookie,
   serializeCookie,
   setCookie,
   deleteCookie,
-  type CookieAttributes,
 } from '../../../src/utils/cookie'
 
 describe('cookie utilities', () => {
@@ -176,9 +174,9 @@ describe('cookie utilities', () => {
       expect(result).toBe('token=abc123; SameSite=Lax')
     })
 
-    it('should add SameSite=None', () => {
+    it('should add SameSite=None (with the Secure flag browsers require)', () => {
       const result = serializeCookie('token', 'abc123', { sameSite: 'none' })
-      expect(result).toBe('token=abc123; SameSite=None')
+      expect(result).toBe('token=abc123; Secure; SameSite=None')
     })
 
     it('should add HttpOnly flag', () => {

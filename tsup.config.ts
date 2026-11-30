@@ -10,7 +10,9 @@ export default defineConfig({
   },
   format: ['esm', 'cjs'],
   dts: true,
-  splitting: false,
+  // Shared modules go into common chunks so every entry point (".", "./plugins")
+  // sees the same classes (instanceof AuthError, plugin classes, ...)
+  splitting: true,
   sourcemap: true,
   clean: true,
   treeshake: true,

@@ -24,8 +24,9 @@ export function decodeJwt<T = TokenPayload>(
 ): { header: TokenHeader; payload: T } {
   // JWT format: header.payload.signature
   const parts = token.split('.')
+  const [headerPart, payloadPart] = parts
 
-  if (parts.length !== 3) {
+  if (parts.length !== 3 || headerPart === undefined || payloadPart === undefined) {
     throw new AuthError('TOKEN_DECODE_FAILED', 'Invalid JWT format: must have 3 parts', {
       context: { parts: parts.length },
     })
@@ -33,11 +34,11 @@ export function decodeJwt<T = TokenPayload>(
 
   try {
     // Decode header
-    const headerJson = base64UrlDecode(parts[0]!)
+    const headerJson = base64UrlDecode(headerPart)
     const header = JSON.parse(headerJson) as TokenHeader
 
     // Decode payload
-    const payloadJson = base64UrlDecode(parts[1]!)
+    const payloadJson = base64UrlDecode(payloadPart)
     const payload = JSON.parse(payloadJson) as T
 
     return { header, payload }
@@ -87,9 +88,17 @@ export function isValidJwtFormat(token: string): boolean {
   }
 
   try {
-    // Try to decode both parts
-    base64UrlDecode(parts[0]!)
-    base64UrlDecode(parts[1]!)
+    // Header and payload must both be base64url-encoded JSON objects
+    // (an empty segment or e.g. `null` is not a valid JOSE header / claims set)
+    for (const part of [parts[0], parts[1]]) {
+      if (!part || !/^[A-Za-z0-9_-]+$/.test(part)) {
+        return false
+      }
+      const value: unknown = JSON.parse(base64UrlDecode(part))
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+        return false
+      }
+    }
     return true
   } catch {
     return false

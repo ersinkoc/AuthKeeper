@@ -29,6 +29,18 @@ export class FetchInterceptorPlugin implements Plugin {
   private kernel!: AuthKeeper
   private originalFetch: typeof globalThis.fetch | null = null
 
+  /**
+   * The fetch implementation used to perform requests.
+   *
+   * While the global fetch is wrapped, this is the original (unwrapped)
+   * fetch; calling `globalThis.fetch` from inside the wrapper would recurse
+   * into the wrapper itself.
+   */
+  private baseFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    const impl = this.originalFetch ?? globalThis.fetch
+    return impl(input, init)
+  }
+
   install(kernel: AuthKeeper): FetchInterceptorAPI {
     this.kernel = kernel
 
@@ -57,38 +69,45 @@ export class FetchInterceptorPlugin implements Plugin {
       // Determine URL
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
 
-      // Check if we should add auth header
-      const shouldInclude =
-        includeUrls.length === 0 ||
-        includeUrls.some((pattern) =>
-          typeof pattern === 'string' ? url.includes(pattern) : pattern.test(url)
-        )
+      // String patterns are matched against the URL without its query string
+      // and fragment, so `?next=api.example.com` cannot pull a foreign URL
+      // into the allow-list (and leak the token). RegExps see the full URL.
+      const urlWithoutQuery = url.replace(/[?#][\s\S]*$/, '')
+      const matches = (pattern: string | RegExp): boolean =>
+        typeof pattern === 'string' ? urlWithoutQuery.includes(pattern) : pattern.test(url)
 
-      const shouldExclude = excludeUrls.some((pattern) =>
-        typeof pattern === 'string' ? url.includes(pattern) : pattern.test(url)
-      )
+      // Check if we should add auth header
+      const shouldInclude = includeUrls.length === 0 || includeUrls.some(matches)
+      const shouldExclude = excludeUrls.some(matches)
 
       // If excluded or not included, just call fetch normally
       if (!shouldInclude || shouldExclude) {
-        return fetch(input, init)
+        return this.baseFetch(input, init)
       }
 
-      // Add auth header
+      // A Request's body can only be read once: keep a pristine copy for the
+      // 401 retry before the first attempt consumes it.
+      const isRequest = typeof Request !== 'undefined' && input instanceof Request
+      const canRetry = retry401 && maxRetries > 0
+      const pristineRequest = canRetry && isRequest ? input.clone() : null
+
+      // Add auth header. Start from the Request's own headers so that passing
+      // an explicit `headers` init does not drop them.
       const accessToken = this.kernel.getAccessToken()
-      const headers = new Headers(init?.headers)
+      const headers = new Headers(init?.headers ?? (isRequest ? input.headers : undefined))
 
       if (accessToken) {
         headers.set(headerName, headerPrefix + accessToken)
       }
 
       // Make request
-      let response = await fetch(input, {
+      let response = await this.baseFetch(input, {
         ...init,
         headers,
       })
 
-      // Handle 401 with retry
-      if (response.status === 401 && retry401 && maxRetries > 0) {
+      // Handle 401: refresh the tokens and retry, up to maxRetries times
+      for (let attempt = 0; canRetry && response.status === 401 && attempt < maxRetries; attempt++) {
         // Call onUnauthorized callback
         if (onUnauthorized) {
           onUnauthorized(response)
@@ -97,21 +116,23 @@ export class FetchInterceptorPlugin implements Plugin {
         try {
           // Refresh token
           await this.kernel.refresh()
-
-          // Retry request with new token
-          const newToken = this.kernel.getAccessToken()
-          if (newToken) {
-            headers.set(headerName, headerPrefix + newToken)
-
-            response = await fetch(input, {
-              ...init,
-              headers,
-            })
-          }
         } catch (error) {
-          // Refresh failed, return original 401
+          // Refresh failed, return the 401 response
           console.error('[AuthKeeper] Token refresh failed during 401 retry:', error)
+          break
         }
+
+        // Retry request with new token
+        const newToken = this.kernel.getAccessToken()
+        if (!newToken) {
+          break
+        }
+        headers.set(headerName, headerPrefix + newToken)
+
+        response = await this.baseFetch(pristineRequest ? pristineRequest.clone() : input, {
+          ...init,
+          headers,
+        })
       }
 
       return response
@@ -127,7 +148,7 @@ export class FetchInterceptorPlugin implements Plugin {
     }
 
     const authFetch = this.createFetch()
-    ;(globalThis as any).fetch = authFetch
+    globalThis.fetch = authFetch as typeof globalThis.fetch
   }
 
   /**
@@ -135,7 +156,7 @@ export class FetchInterceptorPlugin implements Plugin {
    */
   private unwrapFetch(): void {
     if (this.originalFetch) {
-      (globalThis as any).fetch = this.originalFetch
+      globalThis.fetch = this.originalFetch
       this.originalFetch = null
     }
   }

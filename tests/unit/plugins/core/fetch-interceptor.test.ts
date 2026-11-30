@@ -4,7 +4,7 @@
 
 import { vi } from 'vitest'
 import { FetchInterceptorPlugin, createFetchInterceptorPlugin } from '../../../../src/plugins/core/fetch-interceptor'
-import type { AuthKeeper, AuthFetch } from '../../../../src/types'
+import type { AuthKeeper } from '../../../../src/types'
 
 describe('FetchInterceptorPlugin', () => {
   let plugin: FetchInterceptorPlugin
@@ -261,7 +261,7 @@ describe('FetchInterceptorPlugin', () => {
 
       // Track headers for each call
       const headerSnapshots: string[] = []
-      mockFetch.mockImplementation(async (input, init: any) => {
+      mockFetch.mockImplementation(async (_input: unknown, init: any) => {
         // Capture header at the time of the call
         const authHeader = init?.headers?.get('Authorization') || 'none'
         headerSnapshots.push(authHeader)

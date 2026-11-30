@@ -4,7 +4,7 @@
 
 import { vi } from 'vitest'
 import { AuthKeeperKernel } from '../../../src/kernel/kernel'
-import type { KernelOptions, Plugin, TokenSet } from '../../../src/types'
+import { AuthError, type Plugin } from '../../../src/types'
 
 describe('AuthKeeperKernel', () => {
   let mockRefreshToken: any
@@ -76,7 +76,7 @@ describe('AuthKeeperKernel', () => {
       const customPlugin: Plugin = {
         name: 'custom-plugin',
         version: '1.0.0',
-        type: 'custom',
+        type: 'optional',
         install: vi.fn().mockReturnValue({ test: () => 'works' }),
         uninstall: vi.fn(),
       }
@@ -97,7 +97,7 @@ describe('AuthKeeperKernel', () => {
       const customPlugin: Plugin = {
         name: 'custom-plugin',
         version: '1.0.0',
-        type: 'custom',
+        type: 'optional',
         install: vi.fn().mockReturnValue({}),
         uninstall: vi.fn(),
       }
@@ -120,7 +120,7 @@ describe('AuthKeeperKernel', () => {
       const customPlugin: Plugin = {
         name: 'custom-plugin',
         version: '1.0.0',
-        type: 'custom',
+        type: 'optional',
         install: vi.fn().mockReturnValue({}),
         uninstall: vi.fn(),
       }
@@ -481,7 +481,7 @@ describe('AuthKeeperKernel', () => {
       const customPlugin: Plugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        type: 'custom',
+        type: 'optional',
         install: vi.fn().mockReturnValue({ test: () => 'works' }),
         uninstall: vi.fn(),
       }
@@ -501,7 +501,7 @@ describe('AuthKeeperKernel', () => {
       const customPlugin: Plugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        type: 'custom',
+        type: 'optional',
         install: vi.fn().mockReturnValue({}),
         uninstall: vi.fn(),
       }
@@ -522,7 +522,7 @@ describe('AuthKeeperKernel', () => {
       const customPlugin: Plugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        type: 'custom',
+        type: 'optional',
         install: vi.fn().mockReturnValue({}),
         uninstall: vi.fn(),
       }
@@ -551,7 +551,7 @@ describe('AuthKeeperKernel', () => {
       const plugin1: Plugin = {
         name: 'plugin-1',
         version: '1.0.0',
-        type: 'custom',
+        type: 'optional',
         install: vi.fn().mockReturnValue({}),
         uninstall: vi.fn(),
       }
@@ -559,7 +559,7 @@ describe('AuthKeeperKernel', () => {
       const plugin2: Plugin = {
         name: 'plugin-2',
         version: '2.0.0',
-        type: 'custom',
+        type: 'optional',
         install: vi.fn().mockReturnValue({}),
         uninstall: vi.fn(),
       }
@@ -642,10 +642,11 @@ describe('AuthKeeperKernel', () => {
         onError,
       })
 
-      const error = new Error('Test error')
+      const error = new AuthError('REFRESH_FAILED', 'Test error')
       kernel.emit({
         type: 'error',
         error,
+        context: 'refresh',
         timestamp: Date.now(),
       })
 
@@ -662,7 +663,8 @@ describe('AuthKeeperKernel', () => {
       expect(() => {
         kernel.emit({
           type: 'error',
-          error: new Error('Test'),
+          error: new AuthError('REFRESH_FAILED', 'Test'),
+          context: 'refresh',
           timestamp: Date.now(),
         })
       }).not.toThrow()
@@ -721,7 +723,7 @@ describe('AuthKeeperKernel', () => {
       const customPlugin: Plugin = {
         name: 'custom-plugin',
         version: '1.0.0',
-        type: 'custom',
+        type: 'optional',
         install: vi.fn().mockReturnValue({}),
         uninstall: vi.fn(),
       }
@@ -785,21 +787,21 @@ describe('AuthKeeperKernel', () => {
         {
           name: 'plugin-1',
           version: '1.0.0',
-          type: 'custom',
+          type: 'optional',
           install: vi.fn().mockReturnValue({}),
           uninstall: vi.fn(),
         },
         {
           name: 'plugin-2',
           version: '1.0.0',
-          type: 'custom',
+          type: 'optional',
           install: vi.fn().mockReturnValue({}),
           uninstall: vi.fn(),
         },
         {
           name: 'plugin-3',
           version: '1.0.0',
-          type: 'custom',
+          type: 'optional',
           install: vi.fn().mockReturnValue({}),
           uninstall: vi.fn(),
         },

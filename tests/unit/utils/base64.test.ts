@@ -203,7 +203,7 @@ describe('base64 utilities', () => {
 
     beforeAll(() => {
       // Mock browser environment
-      ;(global as any).window = {
+      (global as any).window = {
         btoa: (str: string) => Buffer.from(str, 'binary').toString('base64'),
         atob: (str: string) => Buffer.from(str, 'base64').toString('binary'),
       }

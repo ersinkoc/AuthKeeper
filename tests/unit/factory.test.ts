@@ -2,12 +2,12 @@
  * Tests for factory function
  */
 
-import { vi } from 'vitest'
+import { vi, type Mock } from 'vitest'
 import { createAuthKeeper } from '../../src/factory'
 import type { KernelOptions, RefreshTokenFn } from '../../src/types'
 
 describe('createAuthKeeper()', () => {
-  let mockRefreshToken: RefreshTokenFn
+  let mockRefreshToken: Mock<Parameters<RefreshTokenFn>, ReturnType<RefreshTokenFn>>
 
   beforeEach(() => {
     vi.useFakeTimers()
@@ -216,7 +216,7 @@ describe('createAuthKeeper()', () => {
     const customPlugin = {
       name: 'custom-plugin',
       version: '1.0.0',
-      type: 'custom' as const,
+      type: 'optional' as const,
       install: vi.fn().mockReturnValue({ test: () => 'works' }),
       uninstall: vi.fn(),
     }

@@ -14,7 +14,7 @@ const mockCrypto = {
     return array
   },
   subtle: {
-    digest: async (algorithm: string, data: BufferSource): Promise<ArrayBuffer> => {
+    digest: async (_algorithm: string, _data: BufferSource): Promise<ArrayBuffer> => {
       // Mock SHA-256 implementation
       // In real tests, we'll use a fixed mock value for consistency
       const mockHash = new Uint8Array(32)

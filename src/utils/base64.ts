@@ -19,13 +19,14 @@
 export function base64UrlEncode(buffer: Uint8Array): string {
   // Convert Uint8Array to binary string
   let binary = ''
-  for (let i = 0; i < buffer.length; i++) {
-    binary += String.fromCharCode(buffer[i]!)
+  for (const byte of buffer) {
+    binary += String.fromCharCode(byte)
   }
 
-  // Use btoa for browser, Buffer for Node.js
+  // btoa is available in browsers, Web Workers, Deno, edge runtimes and
+  // Node.js >= 16; Buffer is only a fallback for older Node.js.
   const base64 =
-    typeof window !== 'undefined'
+    typeof btoa === 'function'
       ? btoa(binary)
       : Buffer.from(binary, 'binary').toString('base64')
 
@@ -52,10 +53,7 @@ export function base64UrlDecode(str: string): string {
   }
 
   // Decode base64 to binary string
-  const binary =
-    typeof window !== 'undefined'
-      ? atob(base64)
-      : Buffer.from(base64, 'base64').toString('binary')
+  const binary = decodeBase64ToBinary(base64)
 
   // Convert binary string to UTF-8
   // Handle UTF-8 encoding properly
@@ -100,14 +98,22 @@ export function base64UrlDecodeToBytes(str: string): Uint8Array {
   }
 
   // Decode base64
-  if (typeof window !== 'undefined') {
-    const binary = atob(base64)
-    const bytes = new Uint8Array(binary.length)
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i)
-    }
-    return bytes
-  } else {
-    return new Uint8Array(Buffer.from(base64, 'base64'))
+  const binary = decodeBase64ToBinary(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
   }
+  return bytes
+}
+
+/**
+ * Decode standard Base64 to a binary string.
+ *
+ * Uses atob (browsers, Web Workers, Deno, edge runtimes, Node.js >= 16) and
+ * falls back to Buffer only where atob is missing.
+ */
+function decodeBase64ToBinary(base64: string): string {
+  return typeof atob === 'function'
+    ? atob(base64)
+    : Buffer.from(base64, 'base64').toString('binary')
 }

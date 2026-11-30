@@ -248,7 +248,7 @@ describe('crypto utilities', () => {
 
       try {
         // Remove crypto.randomUUID
-        ;(crypto as any).randomUUID = undefined
+        (crypto as any).randomUUID = undefined
 
         const uuid = generateUuid()
 

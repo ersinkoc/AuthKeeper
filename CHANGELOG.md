@@ -5,6 +5,107 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-11-30
+
+1.1.0 was never published to npm; this release also ships everything listed
+under 1.1.0 below.
+
+### Security
+
+- A token refresh that completed after `logout()` stored the refreshed tokens
+  again, silently logging the user back in (and re-persisting the session). A
+  refresh whose session changed while it was in flight (logout or a login with
+  different tokens) is now discarded and rejects with `REFRESH_FAILED`
+  (`context.superseded: true`); a stale refresh no longer overwrites a newer login.
+- `createFetch()` string `includeUrls` / `excludeUrls` patterns are matched
+  against the URL without its query string and fragment, so
+  `https://evil.example/?next=api.example.com` no longer receives the bearer
+  token when `includeUrls: ['api.example.com']`.
+- `serializeCookie()` rejects `path` / `domain` values containing `;`, CR, LF
+  or NUL (attribute injection) and adds `Secure` whenever `SameSite=None`.
+- When no `expiresIn` / `expiresAt` is supplied, the expiry now comes from the
+  access token's JWT `exp` claim; previously an already expired JWT made
+  `isAuthenticated()` return `true` forever.
+
+### Fixed
+
+- `wrapFetch()` recursed into itself (`RangeError: Maximum call stack size
+  exceeded`) on the first request, because the wrapper called the global
+  `fetch` it had just replaced. It now calls the original fetch.
+- `createFetch()` dropped the headers of a `Request` object (e.g.
+  `Content-Type`) when adding the `Authorization` header.
+- The 401 retry of a `Request` with a body always failed (the first attempt had
+  consumed the body) and the original 401 was returned; the request is now
+  cloned before the first attempt. `maxRetries` above 1 is honoured, and a
+  network error from the retried request is propagated instead of being
+  reported as a refresh failure.
+- Refresh errors (`REFRESH_TOKEN_MISSING`, `REFRESH_FAILED`) were plain `Error`
+  objects: `instanceof AuthError` was `false`. `REFRESH_FAILED.cause` is always
+  an `Error`.
+- `RefreshEnginePlugin` ignored `threshold: 0`, `maxRetries: 0` and
+  `retryDelay: 0` (`||` defaults).
+- `expiresIn: 0` / `expiresAt: 0` were treated as "never expires".
+- Every token refresh also emitted a `login` event.
+- Auto-refresh stopped after the first refresh when the issued token lifetime
+  was not longer than `refreshThreshold`; the next refresh is now scheduled
+  halfway through the remaining lifetime (at least 1 s apart).
+- A manual `refresh()` scheduled automatic refreshes even with
+  `autoRefresh: false`.
+- `isValidJwtFormat()` accepted `..` and tokens whose header/payload are not
+  JSON objects.
+- Base64URL helpers threw `ReferenceError: Buffer is not defined` in Web
+  Workers, Deno and edge runtimes (they chose `Buffer` whenever `window` was
+  missing); they now use `atob`/`btoa` and fall back to `Buffer`.
+- `parseCookies()` / `getCookie()` threw `URIError` when any cookie on the page
+  was malformed, and did not decode cookie names written by `serializeCookie()`.
+- `KernelOptions.storage` was required by the types although the README
+  omitted it (README examples did not compile). It is now optional.
+- README examples used non-existent options and events (`baseURL`,
+  `includeURLs`, `refresh:success`, plugin `type: 'custom'`); they are now
+  type-checked by the test suite.
+
+### Added
+
+- Token persistence: the `storage` option (`'memory'` (default),
+  `'localStorage'`, `'sessionStorage'`, `'cookie'` or a `StorageAdapter`) was
+  accepted but ignored. Tokens are now persisted, restored by
+  `createAuthKeeper()` (auto-refresh resumes), removed by `logout()` /
+  `clearTokens()` and kept by `destroy()`. Malformed entries are discarded and
+  storage failures are reported as `error` events (`context: 'storage'`,
+  code `STORAGE_ERROR`). New exports: `WebStorageAdapter`,
+  `CookieStorageAdapter`, `resolveStorage` (from `./plugins`).
+- `TokenStoreOptions.validateOnSet` (previously a no-op) rejects access tokens
+  that are not structurally valid JWTs; `setTokens()` rejects an empty access
+  token with `TOKEN_INVALID`.
+- The cookie and storage helpers advertised in the README are exported:
+  `parseCookies`, `getCookie`, `serializeCookie`, `setCookie`, `deleteCookie`,
+  `CookieAttributes`, `isStorageAvailable`, `safeGetItem`, `safeSetItem`,
+  `safeRemoveItem`.
+- `scripts/check-package.mjs` (`npm run test:package`): installs the packed
+  archive and checks every entry point with ESM, CommonJS and TypeScript
+  `NodeNext`, plus smoke tests in `tests/package/`.
+- CI workflow (Node 18, 20, 22, 24) and a manual npm Trusted Publishing workflow.
+
+### Changed
+
+- Build uses code splitting: `@oxog/authkeeper` and `@oxog/authkeeper/plugins`
+  previously each bundled their own copy of every class
+  (`TokenStorePlugin` from one entry was not the one from the other).
+- `exports` now has per-condition types (`.d.ts` for `import`, `.d.cts` for
+  `require`) and exposes `./package.json`.
+- `TokenStorePlugin.uninstall()` (run by `destroy()`) clears only the
+  in-memory tokens and no longer calls `onClear`.
+- `syncTabs`, `LogoutOptions.allTabs` and `Plugin.hooks` are documented as
+  reserved (not implemented yet); the `/react`, `/vue`, `/svelte` entry points
+  are documented as placeholders.
+- `npm test` runs once (`vitest run`); `typecheck` also checks the tests;
+  `lint` covers `src` and `tests` with `--max-warnings=0`; 100% coverage
+  thresholds are enforced; `prepublishOnly` runs lint, typecheck, coverage,
+  build and the package check.
+- `repository` / `bugs` URLs use the repository's exact name (`AuthKeeper`).
+
+---
+
 ## [1.1.0] - 2025-12-28
 
 ### ✨ Improvements

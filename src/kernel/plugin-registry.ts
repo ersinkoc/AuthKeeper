@@ -12,7 +12,7 @@ import { AuthError, type Plugin, type PluginInfo, type AuthKeeper } from '../typ
 interface PluginInstance {
   plugin: Plugin
   installed: boolean
-  api: any
+  api: unknown
 }
 
 /**
@@ -126,7 +126,7 @@ export class PluginRegistry {
    * @param name - Plugin name
    * @returns Plugin API or undefined if not found
    */
-  getApi<T = any>(name: string): T | undefined {
+  getApi<T = unknown>(name: string): T | undefined {
     const instance = this.plugins.get(name)
     return instance?.api as T | undefined
   }

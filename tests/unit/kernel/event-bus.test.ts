@@ -4,7 +4,7 @@
 
 import { vi } from 'vitest'
 import { EventBus } from '../../../src/kernel/event-bus'
-import type { LoginEvent, LogoutEvent, RefreshEvent, ErrorEvent } from '../../../src/types'
+import { AuthError, type LoginEvent, type LogoutEvent, type RefreshEvent, type ErrorEvent } from '../../../src/types'
 
 describe('EventBus', () => {
   let eventBus: EventBus
@@ -415,12 +415,15 @@ describe('EventBus', () => {
 
       const logoutEvent: LogoutEvent = {
         type: 'logout',
+        reason: 'manual',
         timestamp: Date.now(),
       }
 
       const refreshEvent: RefreshEvent = {
         type: 'refresh',
         tokens: { accessToken: 'new-token' },
+        previousExpiresAt: null,
+        newExpiresAt: null,
         timestamp: Date.now(),
       }
 
@@ -519,7 +522,8 @@ describe('EventBus', () => {
 
       const errorEvent: ErrorEvent = {
         type: 'error',
-        error: new Error('Test error'),
+        error: new AuthError('REFRESH_FAILED', 'Test error'),
+        context: 'refresh',
         timestamp: Date.now(),
       }
 

@@ -7,7 +7,13 @@
  * - Retries with exponential backoff
  */
 
-import type { Plugin, TokenSet, AuthKeeper, RefreshTokenFn, AuthError } from '../../types'
+import { AuthError, type Plugin, type TokenSet, type AuthKeeper, type RefreshTokenFn } from '../../types'
+
+/** Minimum delay between two automatic refreshes (ms) */
+const MIN_REFRESH_INTERVAL = 1000
+
+/** Internal marker: the session changed while a refresh was in flight */
+class SupersededRefreshError extends Error {}
 
 /**
  * Refresh Engine API
@@ -17,6 +23,8 @@ export interface RefreshEngineAPI {
   scheduleRefresh(): void
   cancelScheduledRefresh(): void
   isRefreshing(): boolean
+  /** True only while a refresh result is being stored via kernel.setTokens() */
+  isApplyingRefresh?(): boolean
   getNextRefreshAt(): Date | null
   setRefreshFn(fn: RefreshTokenFn): void
   setThreshold(seconds: number): void
@@ -46,6 +54,7 @@ export class RefreshEnginePlugin implements Plugin {
   private kernel!: AuthKeeper
   private refreshFn!: RefreshTokenFn
   private isRefreshingFlag = false
+  private applyingRefresh = false
   private refreshPromise: Promise<TokenSet> | null = null
   private scheduledRefreshTimeout: ReturnType<typeof setTimeout> | null = null
   private threshold: number
@@ -56,9 +65,10 @@ export class RefreshEnginePlugin implements Plugin {
   constructor(options: RefreshEngineOptions) {
     this.options = options
     this.refreshFn = options.refreshFn
-    this.threshold = options.threshold || 60
-    this.maxRetries = options.maxRetries || 3
-    this.retryDelay = options.retryDelay || 1000
+    // `??` rather than `||`: 0 is a meaningful value for all three options
+    this.threshold = options.threshold ?? 60
+    this.maxRetries = options.maxRetries ?? 3
+    this.retryDelay = options.retryDelay ?? 1000
   }
 
   install(kernel: AuthKeeper): RefreshEngineAPI {
@@ -69,6 +79,7 @@ export class RefreshEnginePlugin implements Plugin {
       scheduleRefresh: this.scheduleRefresh.bind(this),
       cancelScheduledRefresh: this.cancelScheduledRefresh.bind(this),
       isRefreshing: () => this.isRefreshingFlag,
+      isApplyingRefresh: () => this.applyingRefresh,
       getNextRefreshAt: this.getNextRefreshAt.bind(this),
       setRefreshFn: (fn: RefreshTokenFn) => {
         this.refreshFn = fn
@@ -114,9 +125,7 @@ export class RefreshEnginePlugin implements Plugin {
     // Get refresh token
     const refreshToken = this.kernel.getRefreshToken()
     if (!refreshToken) {
-      const error = new Error('No refresh token available') as AuthError
-      error.name = 'AuthError'
-      ;(error as any).code = 'REFRESH_TOKEN_MISSING'
+      const error = new AuthError('REFRESH_TOKEN_MISSING', 'No refresh token available')
 
       // Emit error event
       this.kernel.emit({
@@ -136,8 +145,21 @@ export class RefreshEnginePlugin implements Plugin {
       // Call user-provided refresh function
       const newTokens = await this.refreshFn(refreshToken)
 
-      // Update tokens in store
-      this.kernel.setTokens(newTokens)
+      // The session may have changed while the request was in flight
+      // (logout, or a login with different tokens). Applying the result now
+      // would resurrect a logged-out session or overwrite the newer one.
+      if (this.kernel.getRefreshToken() !== refreshToken) {
+        throw new SupersededRefreshError()
+      }
+
+      // Update tokens in store (flagged so the kernel reports a 'refresh',
+      // not a 'login')
+      this.applyingRefresh = true
+      try {
+        this.kernel.setTokens(newTokens)
+      } finally {
+        this.applyingRefresh = false
+      }
 
       // Get new expiry
       const newExpiresAt = this.kernel.getExpiresAt()
@@ -156,11 +178,21 @@ export class RefreshEnginePlugin implements Plugin {
         this.options.onRefreshSuccess(newTokens)
       }
 
-      // Schedule next refresh
-      this.scheduleRefresh()
+      // Schedule next refresh (only when auto-refresh is enabled on the kernel)
+      if (this.isAutoRefreshEnabled()) {
+        this.scheduleRefresh()
+      }
 
       return newTokens
     } catch (error) {
+      if (error instanceof SupersededRefreshError) {
+        throw new AuthError(
+          'REFRESH_FAILED',
+          'Session changed while refreshing (logout or new login); refresh result discarded',
+          { context: { superseded: true } }
+        )
+      }
+
       // Retry with exponential backoff
       if (retryCount < this.maxRetries) {
         const delay = this.retryDelay * Math.pow(2, retryCount)
@@ -169,11 +201,10 @@ export class RefreshEnginePlugin implements Plugin {
       }
 
       // Max retries exceeded
-      const authError = new Error('Token refresh failed') as AuthError
-      authError.name = 'AuthError'
-      ;(authError as any).code = 'REFRESH_FAILED'
-      ;(authError as any).cause = error
-      ;(authError as any).context = { retryCount }
+      const authError = new AuthError('REFRESH_FAILED', 'Token refresh failed', {
+        cause: error instanceof Error ? error : new Error(String(error)),
+        context: { retryCount },
+      })
 
       // Emit error event
       this.kernel.emit({
@@ -206,20 +237,41 @@ export class RefreshEnginePlugin implements Plugin {
     }
 
     // Schedule refresh before expiry (threshold seconds before)
-    const refreshIn = expiresIn - this.threshold * 1000
+    let refreshIn = expiresIn - this.threshold * 1000
 
-    if (refreshIn > 0) {
-      this.scheduledRefreshTimeout = setTimeout(() => {
+    if (refreshIn <= 0) {
+      if (!this.refreshPromise) {
+        // Token expires soon, refresh immediately
         this.refresh().catch((error) => {
-          console.error('[AuthKeeper] Scheduled refresh failed:', error)
+          console.error('[AuthKeeper] Immediate refresh failed:', error)
         })
-      }, refreshIn)
-    } else {
-      // Token expires soon or already expired, refresh immediately
-      this.refresh().catch((error) => {
-        console.error('[AuthKeeper] Immediate refresh failed:', error)
-      })
+        return
+      }
+
+      // We are being called with tokens that a refresh just returned and
+      // whose whole lifetime is already inside the threshold window.
+      // Refreshing "immediately" would join the in-flight refresh and leave
+      // nothing scheduled (auto-refresh would silently stop), so refresh
+      // halfway through the remaining lifetime instead.
+      refreshIn = Math.max(Math.floor(expiresIn / 2), MIN_REFRESH_INTERVAL)
     }
+
+    this.scheduledRefreshTimeout = setTimeout(() => {
+      this.scheduledRefreshTimeout = null
+      this.refresh().catch((error) => {
+        console.error('[AuthKeeper] Scheduled refresh failed:', error)
+      })
+    }, refreshIn)
+  }
+
+  /**
+   * Whether the kernel has automatic refresh enabled (default: true)
+   */
+  private isAutoRefreshEnabled(): boolean {
+    if (typeof this.kernel.getOptions !== 'function') {
+      return true
+    }
+    return this.kernel.getOptions().autoRefresh !== false
   }
 
   /**

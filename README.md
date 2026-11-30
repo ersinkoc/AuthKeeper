@@ -2,8 +2,8 @@
 
 > A micro-kernel authentication library with plugin-based architecture
 
-[![Tests](https://img.shields.io/badge/tests-541%20passing-brightgreen)]()
-[![Coverage](https://img.shields.io/badge/coverage-99.83%25-brightgreen)]()
+[![CI](https://github.com/ersinkoc/AuthKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/ersinkoc/AuthKeeper/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/badge/coverage-100%25-brightgreen)]()
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue)]()
 [![License](https://img.shields.io/badge/license-MIT-blue)]()
 
@@ -14,12 +14,12 @@ AuthKeeper is a lightweight, plugin-based authentication library that provides J
 - 🔌 **Plugin-Based Architecture** - Extensible micro-kernel design
 - 🔄 **Automatic Token Refresh** - Smart refresh with queuing and retry logic
 - 🎯 **Fetch Interception** - Automatic auth header injection and 401 retry
-- 💾 **Flexible Storage** - Memory, localStorage, sessionStorage, or custom adapters
+- 💾 **Flexible Storage** - Memory (default), localStorage, sessionStorage, cookie, or custom adapters
 - 📡 **Event System** - Subscribe to auth lifecycle events
-- 🔒 **JWT Support** - Built-in JWT decoding and validation
-- 🍪 **Cookie Support** - Parse and manage authentication cookies
+- 🔒 **JWT Support** - Built-in JWT decoding and expiry checks (signatures are verified by your server, not here)
+- 🍪 **Cookie Support** - Parse and serialize cookies (`parseCookies`, `serializeCookie`, ...)
 - ⚡ **Zero Dependencies** - Pure TypeScript implementation
-- 🧪 **100% Tested** - 541 tests with 99.83% coverage
+- 🧪 **100% Tested** - 100% line/branch coverage, enforced in CI
 - 📦 **Tree-Shakeable** - Only bundle what you use
 
 ## 📦 Installation
@@ -89,7 +89,7 @@ AuthKeeper uses a plugin-based architecture where most functionality is provided
 All core plugins are automatically registered when using `createAuthKeeper()`:
 
 - **token-store** - Manages token state and expiration
-- **token-decoder** - Decodes and validates JWT tokens
+- **token-decoder** - Decodes JWT tokens (no signature verification)
 - **refresh-engine** - Handles automatic token refresh with retry logic
 - **fetch-interceptor** - Injects auth headers and handles 401 responses
 
@@ -127,6 +127,35 @@ const timeUntilExpiry = auth.getTimeUntilExpiry()
 auth.clearTokens()
 ```
 
+If neither `expiresIn` nor `expiresAt` is given, the expiry is taken from the
+access token's JWT `exp` claim (opaque tokens without an expiry never expire
+client-side).
+
+### Token Storage
+
+Tokens are kept in memory by default (the safest option: not reachable by
+other scripts and not persisted). To survive page reloads, choose a
+persistent storage:
+
+```typescript
+const auth = await createAuthKeeper({
+  refreshToken: refreshFn,
+  storage: 'localStorage', // 'memory' | 'localStorage' | 'sessionStorage' | 'cookie' | StorageAdapter
+})
+```
+
+- Persisted tokens are restored by `createAuthKeeper()` and auto-refresh resumes.
+- `logout()` / `clearTokens()` remove them; `destroy()` does not.
+- Corrupt entries are discarded; storage failures are reported as `error`
+  events with `context: 'storage'` instead of throwing.
+- Unavailable storage (SSR, disabled storage) falls back to memory.
+- `'cookie'` writes `Secure; SameSite=Strict; Path=/` cookies. Cookies set from
+  JavaScript cannot be `HttpOnly`.
+
+> ⚠️ localStorage, sessionStorage and JavaScript-set cookies are readable by any
+> script on the page. Prefer memory storage plus an `HttpOnly` refresh cookie set
+> by your server where possible.
+
 ### Manual Token Refresh
 
 ```typescript
@@ -157,16 +186,23 @@ const auth = await createAuthKeeper({
 ```typescript
 // Create authenticated fetch
 const authFetch = auth.createFetch({
-  baseURL: 'https://api.example.com',
-  retry401: true, // Retry with refreshed token on 401
-  includeURLs: ['/api/*'], // Only add auth to these URLs
-  excludeURLs: ['/api/public/*'], // Except these
+  retry401: true, // Refresh and retry on 401 (up to maxRetries, default 1)
+  includeUrls: [/^https:\/\/api\.example\.com\//], // Only add auth to these URLs
+  excludeUrls: ['/public/'], // Except these
 })
 
 // Use like normal fetch
-const response = await authFetch('/api/users')
+const response = await authFetch('https://api.example.com/users')
 const data = await response.json()
 ```
+
+URL patterns: a `RegExp` is tested against the full URL; a string matches if it
+appears anywhere in the URL **before** the query string / fragment. Without
+`includeUrls` the token is sent to **every** URL, so set `includeUrls` (ideally
+anchored RegExps for your API origin) whenever the app talks to third parties.
+
+`auth.wrapFetch(fetch)` replaces `globalThis.fetch` with an authenticated
+version (default `createFetch()` options); `auth.destroy()` restores it.
 
 ### Event Handling
 
@@ -180,16 +216,15 @@ auth.on('logout', (event) => {
   console.log('User logged out:', event.reason)
 })
 
-auth.on('refresh:success', (event) => {
+// Fired for token refreshes ('login' is only fired by setTokens() calls)
+auth.on('refresh', (event) => {
   console.log('Tokens refreshed:', event.tokens)
 })
 
-auth.on('refresh:error', (event) => {
-  console.error('Refresh failed:', event.error)
-})
-
+// Refresh failures (event.context === 'refresh') and storage failures
+// (event.context === 'storage'); event.error is an AuthError
 auth.on('error', (event) => {
-  console.error('Auth error:', event.error)
+  console.error('Auth error:', event.error.code, event.error)
 })
 ```
 
@@ -218,6 +253,11 @@ auth.logout()
 auth.logout({ redirect: '/login' })
 ```
 
+## 🧩 Framework Adapters
+
+The `@oxog/authkeeper/react`, `/vue` and `/svelte` entry points are reserved
+placeholders in this release and do not export hooks or stores yet.
+
 ## 🔌 Custom Plugins
 
 Create your own plugins to extend functionality:
@@ -228,7 +268,7 @@ import type { Plugin, AuthKeeper } from '@oxog/authkeeper'
 const myPlugin: Plugin = {
   name: 'my-plugin',
   version: '1.0.0',
-  type: 'custom',
+  type: 'optional',
 
   install(kernel: AuthKeeper) {
     // Plugin initialization
@@ -254,27 +294,20 @@ await auth.register(myPlugin)
 AuthKeeper has comprehensive test coverage:
 
 ```bash
-# Run tests
+# Run tests once
 npm test
 
-# Run with coverage
-npm test -- --coverage
+# Run with coverage (100% thresholds are enforced)
+npm run test:coverage
 
-# Run in watch mode
-npm test -- --watch
+# Watch mode
+npm run test:watch
 
-# Run with UI
-npm test -- --ui
-```
+# Lint + typecheck + coverage
+npm run check
 
-### Test Coverage
-
-```
-Test Files:    16/16 passing
-Total Tests:   541/541 passing
-Coverage:      99.83%
-Functions:     100%
-Execution:     ~2.5 seconds
+# Verify the packed package (ESM, CJS, TypeScript NodeNext)
+npm run test:package
 ```
 
 See [docs/testing/TESTING.md](docs/testing/TESTING.md) for detailed testing documentation.
@@ -345,10 +378,10 @@ interface KernelOptions {
   // Optional
   autoRefresh?: boolean // Default: true
   refreshThreshold?: number // Default: 60 (seconds)
-  syncTabs?: boolean // Default: true
-  storage?: StorageAdapter
+  storage?: StorageType | StorageAdapter // Default: 'memory'
   plugins?: Plugin[]
-  onError?: (error: Error) => void
+  onError?: (error: AuthError) => void
+  syncTabs?: boolean // Reserved: multi-tab sync is not implemented yet
 }
 ```
 
@@ -366,7 +399,8 @@ src/
 │   ├── token-decoder.ts   # JWT decoding
 │   ├── refresh-engine.ts  # Auto-refresh logic
 │   ├── fetch-interceptor.ts # HTTP interception
-│   └── storage-memory.ts  # In-memory storage
+│   ├── storage-memory.ts  # In-memory storage
+│   └── storage-web.ts     # localStorage / sessionStorage / cookie storage
 └── utils/
     ├── base64.ts          # Base64URL encoding
     ├── cookie.ts          # Cookie utilities
@@ -398,7 +432,7 @@ MIT © Ersin KOÇ
 - [Testing Guide](./docs/testing/TESTING.md)
 - [Test Report](./docs/testing/TEST_REPORT.md)
 - [Changelog](./CHANGELOG.md)
-- [Issues](https://github.com/ersinkoc/authkeeper/issues)
+- [Issues](https://github.com/ersinkoc/AuthKeeper/issues)
 
 ## 💡 Inspiration
 

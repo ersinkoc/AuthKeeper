@@ -5,7 +5,15 @@
  * Stores tokens in memory with metadata (setAt, refreshCount).
  */
 
-import type { Plugin, TokenSet, StoredTokens, AuthKeeper } from '../../types'
+import {
+  AuthError,
+  type Plugin,
+  type TokenSet,
+  type StoredTokens,
+  type AuthKeeper,
+  type StorageAdapter,
+} from '../../types'
+import { getTokenExpiry, isValidJwtFormat } from '../../utils/jwt'
 
 /**
  * Token Store API
@@ -28,7 +36,15 @@ export interface TokenStoreAPI {
  * Token Store Plugin Options
  */
 export interface TokenStoreOptions {
+  /** Reject access tokens that are not structurally valid JWTs (default: false) */
   validateOnSet?: boolean
+  /**
+   * Persist tokens in this adapter (default: none, tokens live only in memory).
+   * Tokens are restored from it when the plugin is installed.
+   */
+  storage?: StorageAdapter
+  /** Key used in `storage` (default: 'tokens') */
+  storageKey?: string
   onSet?: (tokens: StoredTokens) => void
   onClear?: () => void
 }
@@ -43,12 +59,16 @@ export class TokenStorePlugin implements Plugin {
 
   private tokens: StoredTokens | null = null
   private options: TokenStoreOptions
+  private kernel: AuthKeeper | null = null
 
   constructor(options: TokenStoreOptions = {}) {
     this.options = options
   }
 
-  install(_kernel: AuthKeeper): TokenStoreAPI {
+  install(kernel: AuthKeeper): TokenStoreAPI {
+    this.kernel = kernel
+    this.restore()
+
     return {
       set: this.set.bind(this),
       get: this.get.bind(this),
@@ -57,17 +77,17 @@ export class TokenStorePlugin implements Plugin {
       getRefreshToken: () => this.tokens?.refreshToken || null,
       getTokenType: () => this.tokens?.tokenType || 'Bearer',
       getExpiresAt: () => {
-        if (!this.tokens?.expiresAt) return null
+        if (this.tokens?.expiresAt == null) return null
         return new Date(this.tokens.expiresAt)
       },
       getExpiresIn: () => {
-        if (!this.tokens?.expiresAt) return null
+        if (this.tokens?.expiresAt == null) return null
         const now = Date.now()
         const timeUntil = this.tokens.expiresAt - now
         return Math.max(0, timeUntil)
       },
       isExpired: () => {
-        if (!this.tokens?.expiresAt) return false
+        if (this.tokens?.expiresAt == null) return false
         return Date.now() >= this.tokens.expiresAt
       },
       getSetAt: () => {
@@ -82,14 +102,26 @@ export class TokenStorePlugin implements Plugin {
    * Set tokens
    */
   private set(tokens: TokenSet): void {
+    if (typeof tokens?.accessToken !== 'string' || tokens.accessToken === '') {
+      throw new AuthError('TOKEN_INVALID', 'accessToken must be a non-empty string')
+    }
+    if (this.options.validateOnSet && !isValidJwtFormat(tokens.accessToken)) {
+      throw new AuthError('TOKEN_INVALID', 'accessToken is not a valid JWT')
+    }
+
     // Calculate expiresAt
+    // (0 is a valid value for both fields and means "already expired")
     let expiresAt: number | null = null
-    if (tokens.expiresAt) {
+    if (isFiniteNumber(tokens.expiresAt)) {
       // expiresAt is in seconds (Unix timestamp), convert to milliseconds
       expiresAt = tokens.expiresAt * 1000
-    } else if (tokens.expiresIn) {
+    } else if (isFiniteNumber(tokens.expiresIn)) {
       // expiresIn is in seconds, convert to milliseconds and add to now
       expiresAt = Date.now() + tokens.expiresIn * 1000
+    } else {
+      // No explicit expiry: fall back to the access token's JWT `exp` claim
+      // (null for opaque tokens or JWTs without `exp`)
+      expiresAt = getTokenExpiry(tokens.accessToken)?.getTime() ?? null
     }
 
     // Increment refresh count if tokens already exist
@@ -103,6 +135,8 @@ export class TokenStorePlugin implements Plugin {
       setAt: Date.now(),
       refreshCount,
     }
+
+    this.persist(this.tokens)
 
     // Call callback if provided
     if (this.options.onSet) {
@@ -122,6 +156,7 @@ export class TokenStorePlugin implements Plugin {
    */
   private clear(): void {
     this.tokens = null
+    this.persist(null)
 
     // Call callback if provided
     if (this.options.onClear) {
@@ -131,10 +166,102 @@ export class TokenStorePlugin implements Plugin {
 
   /**
    * Uninstall plugin
+   *
+   * Drops the in-memory copy only: destroying an instance (e.g. on component
+   * unmount) must not log the user out of the persisted session.
    */
   uninstall(): void {
-    this.clear()
+    this.tokens = null
+    this.kernel = null
   }
+
+  private get storageKey(): string {
+    return this.options.storageKey ?? 'tokens'
+  }
+
+  /**
+   * Write tokens to the storage adapter (null removes them).
+   * Failures (quota exceeded, storage disabled, ...) are reported as an
+   * 'error' event with context 'storage' instead of breaking setTokens().
+   */
+  private persist(tokens: StoredTokens | null): void {
+    const storage = this.options.storage
+    if (!storage) return
+
+    try {
+      if (tokens) {
+        storage.set(this.storageKey, JSON.stringify(tokens))
+      } else {
+        storage.remove(this.storageKey)
+      }
+    } catch (error) {
+      this.reportStorageError('Failed to persist tokens', error)
+    }
+  }
+
+  /**
+   * Load tokens from the storage adapter. Corrupt or malformed entries are
+   * removed rather than trusted.
+   */
+  private restore(): void {
+    const storage = this.options.storage
+    if (!storage) return
+
+    let raw: string | null
+    try {
+      raw = storage.get(this.storageKey)
+    } catch (error) {
+      this.reportStorageError('Failed to read persisted tokens', error)
+      return
+    }
+    if (raw == null) return
+
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      parsed = null
+    }
+
+    if (isStoredTokens(parsed)) {
+      this.tokens = parsed
+      return
+    }
+
+    try {
+      storage.remove(this.storageKey)
+    } catch {
+      // Ignore: the entry is ignored either way
+    }
+    this.reportStorageError('Discarded malformed persisted tokens')
+  }
+
+  private reportStorageError(message: string, cause?: unknown): void {
+    const error = new AuthError('STORAGE_ERROR', message, {
+      cause: cause === undefined ? undefined : cause instanceof Error ? cause : new Error(String(cause)),
+    })
+    if (this.kernel && typeof this.kernel.emit === 'function') {
+      this.kernel.emit({ type: 'error', error, context: 'storage', timestamp: Date.now() })
+    }
+  }
+}
+
+function isStoredTokens(value: unknown): value is StoredTokens {
+  if (value === null || typeof value !== 'object') return false
+  const v = value as Record<string, unknown>
+  return (
+    typeof v['accessToken'] === 'string' &&
+    v['accessToken'] !== '' &&
+    (v['refreshToken'] === null || typeof v['refreshToken'] === 'string') &&
+    typeof v['tokenType'] === 'string' &&
+    (v['expiresAt'] === null || isFiniteNumber(v['expiresAt'])) &&
+    isFiniteNumber(v['setAt']) &&
+    isFiniteNumber(v['refreshCount'])
+  )
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
 }
 
 /**

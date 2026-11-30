@@ -2,14 +2,14 @@
  * Tests for RefreshEnginePlugin
  */
 
-import { vi } from 'vitest'
+import { vi, type Mock } from 'vitest'
 import { RefreshEnginePlugin, createRefreshEnginePlugin } from '../../../../src/plugins/core/refresh-engine'
 import type { AuthKeeper, TokenSet, RefreshTokenFn } from '../../../../src/types'
 
 describe('RefreshEnginePlugin', () => {
   let plugin: RefreshEnginePlugin
   let mockKernel: Partial<AuthKeeper>
-  let mockRefreshFn: RefreshTokenFn
+  let mockRefreshFn: Mock<Parameters<RefreshTokenFn>, ReturnType<RefreshTokenFn>>
   let api: any
 
   const createMockKernel = (): Partial<AuthKeeper> => ({
@@ -350,10 +350,12 @@ describe('RefreshEnginePlugin', () => {
 
       api.scheduleRefresh()
 
-      // Should refresh immediately since 30s < threshold (60s)
-      await vi.runAllTimersAsync()
+      // Should refresh immediately since 30s < threshold (60s).
+      // (The mock kernel always reports 30s remaining, so the follow-up
+      // refreshes it schedules never end: only flush the current tick.)
+      await vi.advanceTimersByTimeAsync(0)
 
-      expect(mockRefreshFn).toHaveBeenCalled()
+      expect(mockRefreshFn).toHaveBeenCalledTimes(1)
     })
 
     it('should not schedule if no expiry', () => {

@@ -6,6 +6,7 @@
 
 import { AuthKeeperKernel } from './kernel'
 import {
+  resolveStorage,
   createTokenStorePlugin,
   createTokenDecoderPlugin,
   createRefreshEnginePlugin,
@@ -49,8 +50,8 @@ export async function createAuthKeeper(options: KernelOptions): Promise<AuthKeep
   const kernel = new AuthKeeperKernel(options)
 
   // Register and install core plugins
-  // 1. token-store
-  await kernel.register(createTokenStorePlugin())
+  // 1. token-store (restores persisted tokens from the configured storage)
+  await kernel.register(createTokenStorePlugin({ storage: resolveStorage(options.storage) }))
 
   // 2. token-decoder
   await kernel.register(createTokenDecoderPlugin())
@@ -63,39 +64,16 @@ export async function createAuthKeeper(options: KernelOptions): Promise<AuthKeep
     })
   )
 
-  // 4. storage-memory (if no custom storage provided)
-  // Note: In future, we'll support other storage types here
-
   // 5. fetch-interceptor
   await kernel.register(createFetchInterceptorPlugin())
 
   // Initialize kernel
   await kernel.init()
 
+  // Resume auto-refresh for tokens restored from storage
+  if (kernel.getAccessToken() && !kernel.isExpired()) {
+    kernel.scheduleRefresh()
+  }
+
   return kernel
 }
-
-// Storage adapter creation (for future use with optional plugins)
-// function createStorageAdapter(
-//   storage: string | StorageAdapter
-// ): StorageAdapter {
-//   if (typeof storage === 'object') {
-//     return storage
-//   }
-//
-//   switch (storage) {
-//     case 'memory':
-//       return createMemoryStorage()
-//     case 'localStorage':
-//       // Will be implemented in optional plugins
-//       throw new Error('localStorage storage requires plugin')
-//     case 'sessionStorage':
-//       // Will be implemented in optional plugins
-//       throw new Error('sessionStorage storage requires plugin')
-//     case 'cookie':
-//       // Will be implemented in optional plugins
-//       throw new Error('cookie storage requires plugin')
-//     default:
-//       throw new Error(`Unknown storage type: ${storage}`)
-//   }
-// }

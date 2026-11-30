@@ -53,6 +53,8 @@ export {
   TokenDecoderPlugin,
   RefreshEnginePlugin,
   MemoryStorageAdapter,
+  WebStorageAdapter,
+  CookieStorageAdapter,
   FetchInterceptorPlugin,
   createTokenStorePlugin,
   createTokenDecoderPlugin,
@@ -69,6 +71,8 @@ export type {
   RefreshEngineAPI,
   RefreshEngineOptions,
   MemoryStorageOptions,
+  WebStorageOptions,
+  CookieStorageOptions,
   FetchInterceptorAPI,
 } from './plugins/core'
 
@@ -97,4 +101,15 @@ export {
   generateCodeChallenge,
   generateRandomString,
   generateUuid,
+  parseCookies,
+  getCookie,
+  serializeCookie,
+  setCookie,
+  deleteCookie,
+  isStorageAvailable,
+  safeGetItem,
+  safeSetItem,
+  safeRemoveItem,
 } from './utils'
+
+export type { CookieAttributes } from './utils'

@@ -3,7 +3,10 @@
  */
 
 import { vi } from 'vitest'
-import { TokenDecoderPlugin, createTokenDecoderPlugin } from '../../../../src/plugins/core/token-decoder'
+import {
+  TokenDecoderPlugin,
+  createTokenDecoderPlugin,
+} from '../../../../src/plugins/core/token-decoder'
 import type { AuthKeeper, TokenPayload } from '../../../../src/types'
 import { createTestToken } from '../../../fixtures/test-tokens'
 
@@ -88,7 +91,7 @@ describe('TokenDecoderPlugin', () => {
 
       const token = createTestToken({ customField: 'custom-value' })
 
-      const payload = api.decode<CustomPayload>(token)
+      const payload = api.decode(token) as CustomPayload | null
 
       expect(payload?.customField).toBe('custom-value')
     })

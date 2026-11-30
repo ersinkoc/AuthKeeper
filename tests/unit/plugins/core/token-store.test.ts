@@ -472,14 +472,18 @@ describe('TokenStorePlugin', () => {
       expect(api.get()).toBeNull()
     })
 
-    it('should call onClear callback on uninstall', () => {
+    it('should not call onClear or wipe persisted tokens on uninstall', () => {
       const onClear = vi.fn()
-      const pluginWithCallback = new TokenStorePlugin({ onClear })
-      pluginWithCallback.install(mockKernel)
+      const storage = { get: vi.fn(() => null), set: vi.fn(), remove: vi.fn(), clear: vi.fn() }
+      const pluginWithCallback = new TokenStorePlugin({ onClear, storage })
+      const a = pluginWithCallback.install(mockKernel)
+      a.set({ accessToken: 'tok' })
 
       pluginWithCallback.uninstall()
 
-      expect(onClear).toHaveBeenCalled()
+      expect(a.get()).toBeNull()
+      expect(onClear).not.toHaveBeenCalled()
+      expect(storage.remove).not.toHaveBeenCalled()
     })
   })
 

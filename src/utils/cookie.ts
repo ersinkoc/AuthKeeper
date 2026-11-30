@@ -43,11 +43,30 @@ export function parseCookies(cookieString: string): Record<string, string> {
     const value = valueParts.join('=').trim()
 
     if (trimmedKey) {
-      cookies[trimmedKey] = decodeURIComponent(value)
+      // Names are percent-encoded by serializeCookie, so decode them too.
+      // A malformed (e.g. third-party) cookie must not make every lookup throw.
+      cookies[safeDecode(trimmedKey)] = safeDecode(value)
     }
   })
 
   return cookies
+}
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+/** Characters that would terminate or inject a cookie attribute */
+const INVALID_ATTRIBUTE_VALUE = /[;\r\n\0]/
+
+function assertAttributeValue(name: string, value: string): void {
+  if (INVALID_ATTRIBUTE_VALUE.test(value)) {
+    throw new TypeError(`Invalid cookie ${name}: must not contain ';', CR, LF or NUL`)
+  }
 }
 
 /**
@@ -81,10 +100,12 @@ export function serializeCookie(
   let cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}`
 
   if (attributes.path) {
+    assertAttributeValue('path', attributes.path)
     cookie += `; Path=${attributes.path}`
   }
 
   if (attributes.domain) {
+    assertAttributeValue('domain', attributes.domain)
     cookie += `; Domain=${attributes.domain}`
   }
 
@@ -96,7 +117,8 @@ export function serializeCookie(
     cookie += `; Expires=${attributes.expires.toUTCString()}`
   }
 
-  if (attributes.secure) {
+  // Browsers reject SameSite=None cookies that are not Secure
+  if (attributes.secure || attributes.sameSite === 'none') {
     cookie += '; Secure'
   }
 

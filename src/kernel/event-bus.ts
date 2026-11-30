@@ -7,11 +7,14 @@
 
 import type { AuthEvent, EventType, EventHandler, Unsubscribe } from '../types'
 
+/** Handler type as stored internally (handlers are keyed by event type) */
+type AnyEventHandler = (event: AuthEvent) => void
+
 /**
  * EventBus class for managing event subscriptions and emissions
  */
 export class EventBus {
-  private handlers: Map<EventType, Set<EventHandler<any>>> = new Map()
+  private handlers: Map<EventType, Set<AnyEventHandler>> = new Map()
 
   /**
    * Subscribe to an event
@@ -22,12 +25,13 @@ export class EventBus {
    */
   on<E extends EventType>(eventType: E, handler: EventHandler<E>): Unsubscribe {
     // Get or create handler set for this event type
-    if (!this.handlers.has(eventType)) {
-      this.handlers.set(eventType, new Set())
+    let handlerSet = this.handlers.get(eventType)
+    if (!handlerSet) {
+      handlerSet = new Set()
+      this.handlers.set(eventType, handlerSet)
     }
 
-    const handlerSet = this.handlers.get(eventType)!
-    handlerSet.add(handler)
+    handlerSet.add(handler as AnyEventHandler)
 
     // Return unsubscribe function
     return () => this.off(eventType, handler)
@@ -42,7 +46,7 @@ export class EventBus {
   off<E extends EventType>(eventType: E, handler: EventHandler<E>): void {
     const handlerSet = this.handlers.get(eventType)
     if (handlerSet) {
-      handlerSet.delete(handler)
+      handlerSet.delete(handler as AnyEventHandler)
 
       // Clean up empty sets
       if (handlerSet.size === 0) {

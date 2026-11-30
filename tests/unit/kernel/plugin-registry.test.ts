@@ -4,7 +4,6 @@
 
 import { vi } from 'vitest'
 import { PluginRegistry } from '../../../src/kernel/plugin-registry'
-import { AuthError } from '../../../src/types'
 import type { Plugin, AuthKeeper } from '../../../src/types'
 
 describe('PluginRegistry', () => {
@@ -266,9 +265,10 @@ describe('PluginRegistry', () => {
         customMethod: () => void
       }
 
-      const plugin = createMockPlugin('custom', {
+      const plugin: CustomPlugin = {
+        ...createMockPlugin('custom'),
         customMethod: vi.fn(),
-      }) as CustomPlugin
+      }
 
       registry.register(plugin)
 

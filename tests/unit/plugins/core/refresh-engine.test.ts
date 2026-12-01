@@ -9,7 +9,7 @@ import type { AuthKeeper, TokenSet, RefreshTokenFn } from '../../../../src/types
 describe('RefreshEnginePlugin', () => {
   let plugin: RefreshEnginePlugin
   let mockKernel: Partial<AuthKeeper>
-  let mockRefreshFn: Mock<Parameters<RefreshTokenFn>, ReturnType<RefreshTokenFn>>
+  let mockRefreshFn: Mock<RefreshTokenFn>
   let api: any
 
   const createMockKernel = (): Partial<AuthKeeper> => ({

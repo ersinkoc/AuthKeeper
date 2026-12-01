@@ -7,7 +7,7 @@ import { createAuthKeeper } from '../../src/factory'
 import type { KernelOptions, RefreshTokenFn } from '../../src/types'
 
 describe('createAuthKeeper()', () => {
-  let mockRefreshToken: Mock<Parameters<RefreshTokenFn>, ReturnType<RefreshTokenFn>>
+  let mockRefreshToken: Mock<RefreshTokenFn>
 
   beforeEach(() => {
     vi.useFakeTimers()

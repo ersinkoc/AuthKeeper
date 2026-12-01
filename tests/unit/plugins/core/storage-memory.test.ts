@@ -166,6 +166,19 @@ describe('MemoryStorageAdapter', () => {
       expect(storage1.get('test')).toBeNull()
       expect(storage2.get('test')).toBe('value2')
     })
+
+    it('should keep foreign (unprefixed) keys in the backing store on clear', () => {
+      const storage = new MemoryStorageAdapter({ prefix: 'app1:' })
+      const backing = (storage as any).store as Map<string, string>
+
+      storage.set('test', 'value1')
+      backing.set('other:test', 'foreign')
+
+      storage.clear()
+
+      expect(storage.get('test')).toBeNull()
+      expect(backing.get('other:test')).toBe('foreign')
+    })
   })
 
   describe('prefix isolation', () => {

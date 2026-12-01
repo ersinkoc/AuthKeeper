@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `typesVersions` for TypeScript projects using `moduleResolution: "node"` (node10), which ignores `exports`: `@oxog/authkeeper/plugins`, `/react`, `/vue` and `/svelte` now resolve to their type declarations there.
+
+### Changed
+
+- Declares `"sideEffects": false`, so bundlers can drop unused imports (no module runs code at import time).
+- `engines.node` is `>=18` (was `>=18.0.0`, the same range).
+- Tooling: adopted oxog-standard (ESLint 10 with typescript-eslint type-checked rules, TypeScript 5.9, publint and Are The Types Wrong in `test:package`, managed CI and tag-triggered publish workflows). Lint fixes in the sources are type-only or do not change behaviour: `destroy()` marks the plugin `uninstall()` calls it does not await with `void`, and `TokenStore` no longer initialises a variable that every branch assigns.
+
 ## [1.2.1] - 2026-12-01
 
 ### Fixed

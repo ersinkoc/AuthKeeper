@@ -111,7 +111,7 @@ export class TokenStorePlugin implements Plugin {
 
     // Calculate expiresAt
     // (0 is a valid value for both fields and means "already expired")
-    let expiresAt: number | null = null
+    let expiresAt: number | null
     if (isFiniteNumber(tokens.expiresAt)) {
       // expiresAt is in seconds (Unix timestamp), convert to milliseconds
       expiresAt = tokens.expiresAt * 1000
@@ -238,6 +238,7 @@ export class TokenStorePlugin implements Plugin {
 
   private reportStorageError(message: string, cause?: unknown): void {
     const error = new AuthError('STORAGE_ERROR', message, {
+      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- a non-Error cause is kept as its string form
       cause: cause === undefined ? undefined : cause instanceof Error ? cause : new Error(String(cause)),
     })
     if (this.kernel && typeof this.kernel.emit === 'function') {

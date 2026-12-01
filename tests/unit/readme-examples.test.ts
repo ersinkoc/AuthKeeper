@@ -3,7 +3,7 @@
  */
 
 import { vi } from 'vitest'
-import { createAuthKeeper, AuthError, type Plugin, type AuthKeeper, type TokenSet } from '../../src/index'
+import { createAuthKeeper, type AuthError, type Plugin, type AuthKeeper, type TokenSet } from '../../src/index'
 
 describe('README examples', () => {
   const realFetch = globalThis.fetch
@@ -12,7 +12,7 @@ describe('README examples', () => {
   })
 
   it('Quick Start, fetch interception, events, decoding and custom plugins', async () => {
-    globalThis.fetch = vi.fn(async () => new Response('{}')) as unknown as typeof fetch
+    globalThis.fetch = vi.fn(async () => new Response('{}'))
 
     // Quick Start
     const auth = await createAuthKeeper({

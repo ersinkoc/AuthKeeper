@@ -72,7 +72,7 @@ export class PluginRegistry {
 
     try {
       // Call plugin's install method
-      const api = await instance.plugin.install(kernel)
+      const api: unknown = await instance.plugin.install(kernel)
       instance.api = api || null
       instance.installed = true
     } catch (error) {

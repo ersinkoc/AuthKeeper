@@ -32,16 +32,17 @@ describe('regressions', () => {
       const calls: Array<{ url: string; auth: string | null }> = []
       const baseFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         calls.push({
+          // eslint-disable-next-line @typescript-eslint/no-base-to-string -- the wrapped fetch is called with a URL string here
           url: String(input),
           auth: new Headers(init?.headers).get('Authorization'),
         })
         return new Response('ok', { status: 200 })
       })
-      globalThis.fetch = baseFetch as unknown as typeof fetch
+      globalThis.fetch = baseFetch
 
       const auth = await createAuthKeeper({ refreshToken: vi.fn() })
       auth.setTokens({ accessToken: 'tok', expiresIn: 3600 })
-      auth.wrapFetch(baseFetch as unknown as typeof fetch)
+      auth.wrapFetch(baseFetch)
 
       const res = await globalThis.fetch('https://api.example.com/me')
       expect(res.status).toBe(200)
@@ -59,7 +60,7 @@ describe('regressions', () => {
       globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         seen = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
         return new Response('ok')
-      }) as unknown as typeof fetch
+      })
 
       const auth = await createAuthKeeper({ refreshToken: vi.fn() })
       auth.setTokens({ accessToken: 'tok', expiresIn: 3600 })
@@ -80,7 +81,7 @@ describe('regressions', () => {
   describe('createFetch() 401 retry', () => {
     it('honours maxRetries > 1', async () => {
       const base = vi.fn(async () => new Response(null, { status: 401 }))
-      globalThis.fetch = base as unknown as typeof fetch
+      globalThis.fetch = base
       const refreshFn = vi.fn().mockResolvedValue({ accessToken: 'n', refreshToken: 'r', expiresIn: 3600 })
       const auth = await createAuthKeeper({ refreshToken: refreshFn })
       auth.setTokens({ accessToken: 'old', refreshToken: 'r', expiresIn: 3600 })
@@ -93,7 +94,7 @@ describe('regressions', () => {
 
     it('returns the 401 when the refresh leaves no access token', async () => {
       const base = vi.fn(async () => new Response(null, { status: 401 }))
-      globalThis.fetch = base as unknown as typeof fetch
+      globalThis.fetch = base
       const auth = await createAuthKeeper({ refreshToken: vi.fn() })
       auth.setTokens({ accessToken: 'old', refreshToken: 'r', expiresIn: 3600 })
       vi.spyOn(auth, 'refresh').mockImplementation(async () => {
@@ -111,7 +112,7 @@ describe('regressions', () => {
         .fn()
         .mockResolvedValueOnce(new Response(null, { status: 401 }))
         .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      globalThis.fetch = base as unknown as typeof fetch
+      globalThis.fetch = base
       const auth = await createAuthKeeper({
         refreshToken: vi.fn().mockResolvedValue({ accessToken: 'n', refreshToken: 'r', expiresIn: 3600 }),
       })
@@ -127,7 +128,7 @@ describe('regressions', () => {
       globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
         sentAuth = new Headers(init?.headers).get('Authorization')
         return new Response('ok')
-      }) as unknown as typeof fetch
+      })
       const auth = await createAuthKeeper({ refreshToken: vi.fn() })
       auth.setTokens({ accessToken: 'secret', expiresIn: 3600 })
       const authFetch = auth.createFetch({ includeUrls: ['api.example.com'] })
@@ -410,7 +411,7 @@ describe('regressions', () => {
     it('round-trips names that need encoding', () => {
       const header = serializeCookie('my token', 'v 1')
       const [pair] = header.split(';')
-      expect(parseCookies(pair!)).toEqual({ 'my token': 'v 1' })
+      expect(parseCookies(pair)).toEqual({ 'my token': 'v 1' })
     })
 
     it('adds Secure when SameSite=None (browsers reject it otherwise)', () => {

@@ -123,7 +123,7 @@ describe('token persistence', () => {
     await flush()
     const codes = onError.mock.calls.map(([e]) => (e as AuthError).code)
     expect(codes).toEqual(['STORAGE_ERROR', 'STORAGE_ERROR', 'STORAGE_ERROR'])
-    expect((onError.mock.calls[1]![0] as AuthError).cause?.message).toBe('quota exceeded')
+    expect((onError.mock.calls[1][0] as AuthError).cause?.message).toBe('quota exceeded')
     auth.destroy()
   })
 
@@ -131,6 +131,7 @@ describe('token persistence', () => {
     const storage: StorageAdapter = {
       get: () => null,
       set: () => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- a storage adapter that throws a non-Error is the case under test
         throw 'string failure'
       },
       remove: () => undefined,
@@ -140,7 +141,7 @@ describe('token persistence', () => {
     const auth = await createAuthKeeper({ refreshToken: vi.fn(), storage, onError })
     auth.setTokens({ accessToken: 'tok' })
     await flush()
-    expect((onError.mock.calls[0]![0] as AuthError).cause?.message).toBe('string failure')
+    expect((onError.mock.calls[0][0] as AuthError).cause?.message).toBe('string failure')
     auth.destroy()
   })
 
@@ -262,7 +263,7 @@ describe('CookieStorageAdapter', () => {
     } catch {
       // happy-dom may refuse a Secure cookie on a non-https origin
     }
-    expect(spy.mock.calls[0]![0]).toBe('authkeeper_k=v; Path=/; Secure; SameSite=Strict')
+    expect(spy.mock.calls[0][0]).toBe('authkeeper_k=v; Path=/; Secure; SameSite=Strict')
     spy.mockRestore()
   })
 

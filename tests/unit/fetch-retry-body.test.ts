@@ -25,7 +25,7 @@ describe('createFetch() 401 retry (Node fetch semantics)', () => {
         const res = new Response(null, { status })
         status = 200
         return res
-      }) as unknown as typeof fetch
+      })
 
       const auth = await createAuthKeeper({
         refreshToken: vi.fn().mockResolvedValue({ accessToken: 'new', refreshToken: 'r2', expiresIn: 3600 }),

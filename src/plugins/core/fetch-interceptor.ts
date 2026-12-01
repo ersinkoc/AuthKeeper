@@ -148,7 +148,7 @@ export class FetchInterceptorPlugin implements Plugin {
     }
 
     const authFetch = this.createFetch()
-    globalThis.fetch = authFetch as typeof globalThis.fetch
+    globalThis.fetch = authFetch
   }
 
   /**

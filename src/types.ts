@@ -315,8 +315,7 @@ export interface Plugin {
   type: 'core' | 'optional'
 
   /** Install plugin and return API */
-  // `any` (not `unknown`) is kept so existing plugin APIs stay usable without casts
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- kept (not `unknown`) so existing plugin APIs stay usable without casts
   install(kernel: AuthKeeper): any
   /** Uninstall plugin and cleanup */
   uninstall?(): void | Promise<void>

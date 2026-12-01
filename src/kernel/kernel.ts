@@ -93,7 +93,8 @@ export class AuthKeeperKernel implements AuthKeeper {
     // Uninstall all plugins
     const pluginNames = this.pluginRegistry.getNames()
     for (const name of pluginNames) {
-      this.pluginRegistry.uninstall(name)
+      // Not awaited: uninstall() catches plugin errors and destroy() stays synchronous
+      void this.pluginRegistry.uninstall(name)
     }
 
     this.pluginRegistry.clear()
@@ -245,7 +246,7 @@ export class AuthKeeperKernel implements AuthKeeper {
       return null
     }
 
-    return tokenDecoder.decode() as T | null
+    return tokenDecoder.decode<T>()
   }
 
   /**

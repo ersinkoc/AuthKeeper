@@ -358,6 +358,7 @@ describe('MemoryStorageAdapter', () => {
       tempStorage.set('temp', 'value')
 
       // Clear reference
+      // eslint-disable-next-line no-useless-assignment -- dropping the only reference is the point of the test
       tempStorage = null
 
       // New instance won't have the data

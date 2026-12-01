@@ -16,7 +16,7 @@ export function Footer() {
             <h4 className="font-semibold text-sm">Resources</h4>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li><a href="/docs" className="hover:text-foreground transition-colors">Documentation</a></li>
-              <li><a href="/api" className="hover:text-foreground transition-colors">API Reference</a></li>
+              <li><a href="/docs/api" className="hover:text-foreground transition-colors">API Reference</a></li>
               <li><a href="/examples" className="hover:text-foreground transition-colors">Examples</a></li>
               <li><a href="/playground" className="hover:text-foreground transition-colors">Playground</a></li>
             </ul>
@@ -25,9 +25,8 @@ export function Footer() {
           <div className="space-y-3">
             <h4 className="font-semibold text-sm">Community</h4>
             <ul className="space-y-2 text-sm text-muted-foreground">
-              <li><a href="https://github.com/ersinkoc/authkeeper" className="hover:text-foreground transition-colors">GitHub</a></li>
-              <li><a href="https://github.com/ersinkoc/authkeeper/issues" className="hover:text-foreground transition-colors">Issues</a></li>
-              <li><a href="https://github.com/ersinkoc/authkeeper/discussions" className="hover:text-foreground transition-colors">Discussions</a></li>
+              <li><a href="https://github.com/ersinkoc/AuthKeeper" className="hover:text-foreground transition-colors">GitHub</a></li>
+              <li><a href="https://github.com/ersinkoc/AuthKeeper/issues" className="hover:text-foreground transition-colors">Issues</a></li>
             </ul>
           </div>
 

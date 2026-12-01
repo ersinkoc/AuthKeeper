@@ -77,7 +77,7 @@ export function Playground() {
                   While the playground is being developed, you can try AuthKeeper locally:
                 </p>
                 <pre className="bg-background/50 p-3 rounded text-xs font-mono overflow-x-auto">
-                  <code>npm install @oxog/authkeeper{'\n'}npm run dev</code>
+                  <code>npm install @oxog/authkeeper</code>
                 </pre>
               </div>
 

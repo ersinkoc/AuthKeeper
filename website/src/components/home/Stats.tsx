@@ -14,7 +14,7 @@ export function Stats() {
           className="text-center"
         >
           <h2 className="text-3xl font-bold mb-12">
-            Production-Ready & Battle-Tested
+            Tested & Typed
           </h2>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 max-w-4xl mx-auto">

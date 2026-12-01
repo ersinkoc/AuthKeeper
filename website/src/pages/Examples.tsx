@@ -37,54 +37,52 @@ const auth = await createAuthKeeper({
   refreshToken: refreshFn,
 })
 
-// Subscribe to login event
+// Fired by setTokens()
 auth.on('login', (event) => {
   console.log('User logged in:', event.tokens)
-  // Update UI, redirect, etc.
 })
 
-// Subscribe to logout event
+// Fired by logout()
 auth.on('logout', (event) => {
   console.log('User logged out:', event.reason)
   window.location.href = '/login'
 })
 
-// Subscribe to refresh events
-auth.on('refresh:success', (event) => {
-  console.log('Tokens refreshed successfully')
+// Fired after a successful refresh (manual, automatic or 401 retry)
+auth.on('refresh', (event) => {
+  console.log('Tokens refreshed, new expiry:', event.newExpiresAt)
 })
 
-auth.on('refresh:error', (event) => {
-  console.error('Token refresh failed:', event.error)
-  // Handle refresh failure
+// Refresh failures (context 'refresh') and storage failures (context 'storage')
+auth.on('error', (event) => {
+  console.error('Auth error:', event.context, event.error.code)
 })`
 
-const storageExample = `import { createAuthKeeper } from '@oxog/authkeeper'
+const storageExample = `import { createAuthKeeper, type StorageAdapter } from '@oxog/authkeeper'
 
-// Use localStorage (default)
+// Memory (default): tokens are not persisted and are lost on reload
 const auth1 = await createAuthKeeper({
   refreshToken: refreshFn,
-  storage: 'localStorage',
 })
 
-// Use sessionStorage
+// sessionStorage / localStorage / cookie: persisted as plain JSON and
+// readable by any script on the page; restored by createAuthKeeper()
 const auth2 = await createAuthKeeper({
   refreshToken: refreshFn,
   storage: 'sessionStorage',
 })
 
-// Use custom storage adapter
-const customStorage = {
-  getItem: async (key) => {
-    // Your custom logic
-    return await myDatabase.get(key)
+// Custom adapter: a synchronous key/value store
+const values = new Map<string, string>()
+const customStorage: StorageAdapter = {
+  get: (key) => values.get(key) ?? null,
+  set: (key, value) => {
+    values.set(key, value)
   },
-  setItem: async (key, value) => {
-    await myDatabase.set(key, value)
+  remove: (key) => {
+    values.delete(key)
   },
-  removeItem: async (key) => {
-    await myDatabase.delete(key)
-  },
+  clear: () => values.clear(),
 }
 
 const auth3 = await createAuthKeeper({
@@ -92,51 +90,47 @@ const auth3 = await createAuthKeeper({
   storage: customStorage,
 })`
 
-const pluginExample = `import { createAuthKeeper, type Plugin } from '@oxog/authkeeper'
+const pluginExample = `import { createAuthKeeper, type AuthKeeper, type Plugin } from '@oxog/authkeeper'
 
-// Create a custom plugin
-const analyticsPlugin: Plugin = {
-  name: 'analytics',
-  version: '1.0.0',
-  type: 'custom',
+// A plugin is an object (or class instance) with name, version, type and install()
+class AnalyticsPlugin implements Plugin {
+  name = 'analytics'
+  version = '1.0.0'
+  type = 'optional' as const
+  private unsubscribers: Array<() => void> = []
+  events: string[] = []
 
-  install(kernel) {
-    // Track login events
-    kernel.on('login', () => {
-      analytics.track('user_login')
-    })
-
-    // Track logout events
-    kernel.on('logout', () => {
-      analytics.track('user_logout')
-    })
-
-    // Track refresh events
-    kernel.on('refresh:success', () => {
-      analytics.track('token_refresh_success')
-    })
-
-    return {
-      // Public API
-      trackCustomEvent(name: string) {
-        analytics.track(name)
-      },
-    }
-  },
+  install(kernel: AuthKeeper) {
+    this.unsubscribers.push(
+      kernel.on('login', () => this.track('user_login')),
+      kernel.on('logout', () => this.track('user_logout')),
+      kernel.on('refresh', () => this.track('token_refresh'))
+    )
+  }
 
   uninstall() {
-    // Cleanup
-  },
+    this.unsubscribers.forEach((unsubscribe) => unsubscribe())
+  }
+
+  track(name: string) {
+    this.events.push(name)
+  }
 }
 
-// Register the plugin
+// Plugins passed here are installed when the instance is created
 const auth = await createAuthKeeper({
   refreshToken: refreshFn,
-  plugins: [analyticsPlugin],
+  plugins: [new AnalyticsPlugin()],
 })
 
-// Use plugin methods
-auth.getPlugin('analytics')?.trackCustomEvent('custom_event')`
+auth.setTokens({ accessToken: 'token', refreshToken: 'refresh', expiresIn: 3600 })
+
+// Event handlers run asynchronously (on the next macrotask)
+await new Promise((resolve) => setTimeout(resolve, 0))
+
+// getPlugin() returns the plugin object itself
+const analytics = auth.getPlugin<AnalyticsPlugin>('analytics')
+console.log(analytics?.events) // ['user_login']`
 
 const examples = [
   {
@@ -241,31 +235,40 @@ export function Examples() {
                 <CardHeader>
                   <CardTitle>React Integration</CardTitle>
                   <CardDescription>
-                    Use AuthKeeper with React hooks
+                    A hook built on the core API (the @oxog/authkeeper/react entry point is a placeholder in this release)
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <CodeBlock
                     code={`import { createAuthKeeper } from '@oxog/authkeeper'
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
+
+// Create one instance for the whole app (createAuthKeeper is async)
+export const auth = await createAuthKeeper({
+  refreshToken: async (token) => {
+    const res = await fetch('/api/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: token }),
+    })
+    if (!res.ok) throw new Error('Refresh failed')
+    return res.json()
+  },
+})
 
 export function useAuth() {
-  const [auth] = useState(() => createAuthKeeper({
-    refreshToken: async (token) => {
-      const res = await fetch('/api/refresh', {
-        method: 'POST',
-        body: JSON.stringify({ refreshToken: token })
-      })
-      return res.json()
-    }
-  }))
-
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  // Start from the current state (tokens may have been restored from storage)
+  const [isAuthenticated, setIsAuthenticated] = useState(() => auth.isAuthenticated())
 
   useEffect(() => {
-    auth.on('login', () => setIsAuthenticated(true))
-    auth.on('logout', () => setIsAuthenticated(false))
-  }, [auth])
+    const update = () => setIsAuthenticated(auth.isAuthenticated())
+    const unsubscribers = [
+      auth.on('login', update),
+      auth.on('logout', update),
+      auth.on('refresh', update),
+    ]
+    return () => unsubscribers.forEach((unsubscribe) => unsubscribe())
+  }, [])
 
   return { auth, isAuthenticated }
 }`}
@@ -281,31 +284,39 @@ export function useAuth() {
                 <CardHeader>
                   <CardTitle>Vue Integration</CardTitle>
                   <CardDescription>
-                    Use AuthKeeper with Vue composition API
+                    A composable built on the core API (the @oxog/authkeeper/vue entry point is a placeholder in this release)
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <CodeBlock
                     code={`import { createAuthKeeper } from '@oxog/authkeeper'
-import { ref, onMounted } from 'vue'
+import { ref, onScopeDispose } from 'vue'
+
+// Create one instance for the whole app (createAuthKeeper is async)
+export const auth = await createAuthKeeper({
+  refreshToken: async (token) => {
+    const res = await fetch('/api/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: token }),
+    })
+    if (!res.ok) throw new Error('Refresh failed')
+    return res.json()
+  },
+})
 
 export function useAuth() {
-  const auth = createAuthKeeper({
-    refreshToken: async (token) => {
-      const res = await fetch('/api/refresh', {
-        method: 'POST',
-        body: JSON.stringify({ refreshToken: token })
-      })
-      return res.json()
-    }
-  })
+  const isAuthenticated = ref(auth.isAuthenticated())
+  const update = () => {
+    isAuthenticated.value = auth.isAuthenticated()
+  }
 
-  const isAuthenticated = ref(false)
-
-  onMounted(() => {
-    auth.on('login', () => isAuthenticated.value = true)
-    auth.on('logout', () => isAuthenticated.value = false)
-  })
+  const unsubscribers = [
+    auth.on('login', update),
+    auth.on('logout', update),
+    auth.on('refresh', update),
+  ]
+  onScopeDispose(() => unsubscribers.forEach((unsubscribe) => unsubscribe()))
 
   return { auth, isAuthenticated }
 }`}
@@ -321,7 +332,7 @@ export function useAuth() {
                 <CardHeader>
                   <CardTitle>Svelte Integration</CardTitle>
                   <CardDescription>
-                    Use AuthKeeper with Svelte stores
+                    A store built on the core API (the @oxog/authkeeper/svelte entry point is a placeholder in this release)
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -329,22 +340,26 @@ export function useAuth() {
                     code={`import { createAuthKeeper } from '@oxog/authkeeper'
 import { writable } from 'svelte/store'
 
-const auth = createAuthKeeper({
+// createAuthKeeper is async
+export const auth = await createAuthKeeper({
   refreshToken: async (token) => {
     const res = await fetch('/api/refresh', {
       method: 'POST',
-      body: JSON.stringify({ refreshToken: token })
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: token }),
     })
+    if (!res.ok) throw new Error('Refresh failed')
     return res.json()
-  }
+  },
 })
 
-export const isAuthenticated = writable(false)
+// Start from the current state (tokens may have been restored from storage)
+export const isAuthenticated = writable(auth.isAuthenticated())
 
-auth.on('login', () => isAuthenticated.set(true))
-auth.on('logout', () => isAuthenticated.set(false))
-
-export { auth }`}
+const update = () => isAuthenticated.set(auth.isAuthenticated())
+auth.on('login', update)
+auth.on('logout', update)
+auth.on('refresh', update)`}
                     language="typescript"
                     filename="auth.ts"
                   />

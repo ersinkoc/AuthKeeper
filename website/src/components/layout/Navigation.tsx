@@ -52,7 +52,7 @@ export function Navigation() {
               {theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
             </Button>
             <Button variant="ghost" size="icon" asChild>
-              <a href="https://github.com/ersinkoc/authkeeper" target="_blank" rel="noopener noreferrer">
+              <a href="https://github.com/ersinkoc/AuthKeeper" target="_blank" rel="noopener noreferrer">
                 <Github className="h-5 w-5" />
               </a>
             </Button>

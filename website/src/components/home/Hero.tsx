@@ -25,8 +25,7 @@ export function Hero() {
             className="mb-8 inline-flex"
           >
             <div className="rounded-full border bg-secondary/50 px-4 py-1.5 text-sm font-medium">
-              <span className="mr-2">🎉</span>
-              541 tests passing · 99.83% coverage
+              v{SITE_CONFIG.version} · 601 tests passing · 100% coverage
             </div>
           </motion.div>
 

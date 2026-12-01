@@ -9,15 +9,20 @@ const apiMethods = [
     icon: Settings,
     methods: [
       {
-        name: 'init()',
-        description: 'Initialize the AuthKeeper instance',
-        signature: 'async init(): Promise<void>',
-        example: `const auth = await createAuthKeeper(options)
-await auth.init()`,
+        name: 'createAuthKeeper()',
+        description: 'Create an instance with the core plugins installed and initialized. Persisted tokens (if a persistent storage is configured) are restored and auto-refresh resumes. init() is called for you and is a no-op afterwards.',
+        signature: 'createAuthKeeper(options: KernelOptions): Promise<AuthKeeper>',
+        example: `import { createAuthKeeper } from '@oxog/authkeeper'
+
+const auth = await createAuthKeeper({
+  refreshToken: refreshFn,
+  autoRefresh: true, // default
+  refreshThreshold: 60, // default, seconds before expiry
+})`,
       },
       {
         name: 'destroy()',
-        description: 'Cleanup and destroy the instance',
+        description: 'Cancel scheduled refreshes, remove event handlers, restore a wrapped fetch and uninstall plugins. Persisted tokens are kept (use logout() to remove them).',
         signature: 'destroy(): void',
         example: `auth.destroy()`,
       },
@@ -29,7 +34,7 @@ await auth.init()`,
     methods: [
       {
         name: 'setTokens()',
-        description: 'Set authentication tokens',
+        description: 'Store tokens, emit a login event and schedule auto-refresh. Throws AuthError TOKEN_INVALID for an empty access token. Without expiresIn / expiresAt the JWT exp claim is used.',
         signature: 'setTokens(tokens: TokenSet): void',
         example: `auth.setTokens({
   accessToken: 'your-access-token',
@@ -51,7 +56,7 @@ await auth.init()`,
       },
       {
         name: 'clearTokens()',
-        description: 'Clear all tokens',
+        description: 'Clear all tokens (also from persistent storage). Does not emit an event or cancel a scheduled refresh; use logout() for that.',
         signature: 'clearTokens(): void',
         example: `auth.clearTokens()`,
       },
@@ -63,7 +68,7 @@ await auth.init()`,
     methods: [
       {
         name: 'isAuthenticated()',
-        description: 'Check if user is authenticated',
+        description: 'True when an access token is set and not expired',
         signature: 'isAuthenticated(): boolean',
         example: `if (auth.isAuthenticated()) {
   console.log('User is logged in')
@@ -99,8 +104,8 @@ console.log('Time until expiry:', ms)`,
     methods: [
       {
         name: 'refresh()',
-        description: 'Manually refresh tokens',
-        signature: 'async refresh(): Promise<TokenSet>',
+        description: 'Call your refreshToken function with the current refresh token. Concurrent calls share one request; failures are retried 3 times with exponential backoff, then rejected with AuthError REFRESH_FAILED (REFRESH_TOKEN_MISSING when no refresh token is set).',
+        signature: 'refresh(): Promise<TokenSet>',
         example: `try {
   const newTokens = await auth.refresh()
   console.log('Refreshed:', newTokens)
@@ -110,7 +115,7 @@ console.log('Time until expiry:', ms)`,
       },
       {
         name: 'scheduleRefresh()',
-        description: 'Schedule automatic token refresh',
+        description: 'Schedule a refresh refreshThreshold seconds before expiry (no-op when autoRefresh is false)',
         signature: 'scheduleRefresh(): void',
         example: `auth.scheduleRefresh()`,
       },
@@ -128,7 +133,7 @@ console.log('Time until expiry:', ms)`,
     methods: [
       {
         name: 'on()',
-        description: 'Subscribe to events',
+        description: 'Subscribe to events. Emitted events: login (setTokens), logout, refresh and error (context: refresh or storage). Handlers run asynchronously (setTimeout 0), not inside the emitting call. The expired, storage-change and tab-sync types exist but are not emitted in this release.',
         signature: 'on<E extends EventType>(eventType: E, handler: EventHandler<E>): Unsubscribe',
         example: `const unsubscribe = auth.on('login', (event) => {
   console.log('User logged in:', event.tokens)
@@ -140,18 +145,104 @@ console.log('Time until expiry:', ms)`,
         name: 'off()',
         description: 'Unsubscribe from events',
         signature: 'off<E extends EventType>(eventType: E, handler: EventHandler<E>): void',
-        example: `const handler = (event) => console.log(event)
+        example: `const handler = (event: LogoutEvent) => console.log(event.reason)
 auth.on('logout', handler)
 auth.off('logout', handler)`,
       },
       {
         name: 'emit()',
-        description: 'Emit custom events',
+        description: 'Emit one of the built-in event types to all subscribers',
         signature: 'emit(event: AuthEvent): void',
         example: `auth.emit({
-  type: 'custom',
-  payload: { data: 'value' }
+  type: 'logout',
+  reason: 'expired',
+  timestamp: Date.now(),
 })`,
+      },
+    ],
+  },
+  {
+    category: 'Token Decoding',
+    icon: Code2,
+    methods: [
+      {
+        name: 'decode()',
+        description: 'Decode the access token payload (no signature verification). Returns null for opaque tokens.',
+        signature: 'decode<T = TokenPayload>(): T | null',
+        example: `const payload = auth.decode()
+console.log('User ID:', payload?.sub)`,
+      },
+      {
+        name: 'getClaim() / getClaims()',
+        description: 'Read one or several claims from the access token payload',
+        signature: 'getClaim<K extends keyof TokenPayload>(key: K): TokenPayload[K] | undefined',
+        example: `const email = auth.getClaim('email')
+const { sub, exp } = auth.getClaims(['sub', 'exp'])`,
+      },
+    ],
+  },
+  {
+    category: 'Logout & Fetch',
+    icon: Settings,
+    methods: [
+      {
+        name: 'logout()',
+        description: 'Cancel scheduled refreshes, clear tokens (also from persistent storage) and emit a logout event with reason manual. redirect sets window.location.href.',
+        signature: 'logout(options?: LogoutOptions): void',
+        example: `auth.logout()
+
+auth.logout({ redirect: '/login' })`,
+      },
+      {
+        name: 'createFetch()',
+        description: 'Create a fetch function that adds the Authorization header and refreshes + retries on 401. Without includeUrls the token is sent to every URL.',
+        signature: 'createFetch(options?: FetchInterceptorOptions): AuthFetch',
+        example: `const authFetch = auth.createFetch({
+  headerName: 'Authorization', // default
+  headerPrefix: 'Bearer ', // default
+  includeUrls: [/^https:\\/\\/api\\.example\\.com\\//],
+  retry401: true, // default
+  maxRetries: 1, // default
+  onUnauthorized: (response) => console.warn('401 from', response.url),
+})`,
+      },
+      {
+        name: 'wrapFetch()',
+        description: 'Replace globalThis.fetch with an authenticated fetch (default createFetch() options). destroy() restores the original.',
+        signature: 'wrapFetch(fetch: typeof globalThis.fetch): void',
+        example: `auth.wrapFetch(globalThis.fetch)`,
+      },
+    ],
+  },
+  {
+    category: 'Plugins & Configuration',
+    icon: Settings,
+    methods: [
+      {
+        name: 'register()',
+        description: 'Register and install a plugin (the plugins option does the same at creation time)',
+        signature: 'register(plugin: Plugin): void',
+        example: `auth.register({
+  name: 'logger',
+  version: '1.0.0',
+  type: 'optional',
+  install(kernel) {
+    kernel.on('refresh', () => console.log('refreshed'))
+  },
+})`,
+      },
+      {
+        name: 'getPlugin() / listPlugins()',
+        description: 'Get a registered plugin object by name, or list all plugins',
+        signature: 'getPlugin<P extends Plugin>(name: string): P | undefined',
+        example: `console.log(auth.listPlugins().map((p) => p.name))
+// ['token-store', 'token-decoder', 'refresh-engine', 'fetch-interceptor']`,
+      },
+      {
+        name: 'configure()',
+        description: 'Update options at runtime (refreshThreshold is applied to the refresh engine)',
+        signature: 'configure(options: Partial<KernelOptions>): void',
+        example: `auth.configure({ refreshThreshold: 120 })`,
       },
     ],
   },
@@ -173,7 +264,7 @@ export function API() {
             <h1 className="text-4xl md:text-5xl font-bold">API Reference</h1>
           </div>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            Complete API documentation for AuthKeeper
+            Reference for the AuthKeeper instance returned by createAuthKeeper()
           </p>
         </motion.div>
 
@@ -254,38 +345,54 @@ export function API() {
                 code={`interface TokenSet {
   accessToken: string
   refreshToken?: string
-  expiresIn?: number
-  tokenType?: string
+  expiresIn?: number // seconds from now
+  expiresAt?: number // Unix timestamp (seconds)
+  tokenType?: string // default 'Bearer'
 }
 
 interface KernelOptions {
   refreshToken: RefreshTokenFn
-  autoRefresh?: boolean
-  refreshThreshold?: number
-  syncTabs?: boolean
-  storage?: StorageAdapter | 'localStorage' | 'sessionStorage' | 'memory'
+  storage?: StorageType | StorageAdapter // default 'memory'
+  autoRefresh?: boolean // default true
+  refreshThreshold?: number // seconds, default 60
+  syncTabs?: boolean // reserved, not implemented yet
+  onError?: (error: AuthError) => void
   plugins?: Plugin[]
-  onError?: (error: Error) => void
+}
+
+type RefreshTokenFn = (refreshToken: string) => Promise<TokenSet>
+
+type StorageType = 'memory' | 'localStorage' | 'sessionStorage' | 'cookie'
+
+interface StorageAdapter {
+  get(key: string): string | null
+  set(key: string, value: string): void
+  remove(key: string): void
+  clear(): void
 }
 
 interface Plugin {
   name: string
   version: string
-  type: 'core' | 'custom'
-  install(kernel: AuthKeeper): PluginAPI | void
-  uninstall?(): void
+  type: 'core' | 'optional'
+  install(kernel: AuthKeeper): any
+  uninstall?(): void | Promise<void>
 }
-
-type RefreshTokenFn = (refreshToken: string) => Promise<TokenSet>
 
 type EventType =
   | 'login'
   | 'logout'
-  | 'refresh:start'
-  | 'refresh:success'
-  | 'refresh:error'
-  | 'token:expired'
-  | 'error'`}
+  | 'refresh'
+  | 'error'
+  | 'expired' // declared, not emitted yet
+  | 'storage-change' // declared, not emitted yet
+  | 'tab-sync' // declared, not emitted yet
+
+class AuthError extends Error {
+  code: AuthErrorCode // e.g. 'TOKEN_INVALID' | 'REFRESH_FAILED' | 'STORAGE_ERROR'
+  context?: Record<string, unknown>
+  cause?: Error
+}`}
                 language="typescript"
                 showLineNumbers
                 showCopyButton

@@ -227,7 +227,7 @@ export interface ExpiredEvent {
 export interface ErrorEvent {
   type: 'error'
   error: AuthError
-  context: 'refresh' | 'storage' | 'decode' | 'network'
+  context: 'refresh' | 'storage' | 'decode' | 'network' | 'plugin'
   timestamp: number
 }
 
@@ -384,7 +384,10 @@ export interface KernelOptions {
   autoRefresh?: boolean
   /** Seconds before expiry to refresh (default: 60) */
   refreshThreshold?: number
-  /** Reserved for multi-tab sync; not implemented yet (currently a no-op) */
+  /**
+   * Reserved for multi-tab sync; not implemented yet (currently a no-op).
+   * `getOptions().syncTabs` always reports `false`.
+   */
   syncTabs?: boolean
   /** Error handler */
   onError?: (error: AuthError) => void
@@ -520,10 +523,13 @@ export interface AuthKeeper {
   wrapFetch(fetch: typeof globalThis.fetch): void
 
   // Plugin Management
-  /** Register a plugin */
-  register(plugin: Plugin): void
+  /**
+   * Register and install a plugin. Rejects if installation fails; the failure
+   * is also emitted as an 'error' event with context 'plugin'.
+   */
+  register(plugin: Plugin): Promise<void>
   /** Unregister a plugin */
-  unregister(pluginName: string): void
+  unregister(pluginName: string): Promise<void>
   /** Get plugin by name */
   getPlugin<P extends Plugin>(name: string): P | undefined
   /** List all plugins */

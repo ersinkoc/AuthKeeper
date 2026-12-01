@@ -12,6 +12,12 @@ import { AuthError, type Plugin, type TokenSet, type AuthKeeper, type RefreshTok
 /** Minimum delay between two automatic refreshes (ms) */
 const MIN_REFRESH_INTERVAL = 1000
 
+/**
+ * Longest delay setTimeout supports (2^31 - 1 ms, ~24.8 days). Larger delays
+ * overflow and fire after ~1 ms, so longer waits are split into chunks.
+ */
+const MAX_TIMEOUT_DELAY = 2_147_483_647
+
 /** Internal marker: the session changed while a refresh was in flight */
 class SupersededRefreshError extends Error {}
 
@@ -116,7 +122,7 @@ export class RefreshEnginePlugin implements Plugin {
   /**
    * Execute token refresh with retry logic
    */
-  private async executeRefresh(retryCount = 0): Promise<TokenSet> {
+  private async executeRefresh(retryCount = 0, initialRefreshToken?: string): Promise<TokenSet> {
     // Call onRefreshStart callback
     if (this.options.onRefreshStart) {
       this.options.onRefreshStart()
@@ -124,6 +130,13 @@ export class RefreshEnginePlugin implements Plugin {
 
     // Get refresh token
     const refreshToken = this.kernel.getRefreshToken()
+
+    // A retry whose session was cleared or replaced during the backoff
+    // (logout, clearTokens(), destroy(), new login) is abandoned silently
+    if (initialRefreshToken !== undefined && refreshToken !== initialRefreshToken) {
+      throw supersededError()
+    }
+
     if (!refreshToken) {
       const error = new AuthError('REFRESH_TOKEN_MISSING', 'No refresh token available')
 
@@ -186,18 +199,14 @@ export class RefreshEnginePlugin implements Plugin {
       return newTokens
     } catch (error) {
       if (error instanceof SupersededRefreshError) {
-        throw new AuthError(
-          'REFRESH_FAILED',
-          'Session changed while refreshing (logout or new login); refresh result discarded',
-          { context: { superseded: true } }
-        )
+        throw supersededError()
       }
 
       // Retry with exponential backoff
       if (retryCount < this.maxRetries) {
         const delay = this.retryDelay * Math.pow(2, retryCount)
-        await new Promise((resolve) => setTimeout(resolve, delay))
-        return this.executeRefresh(retryCount + 1)
+        await new Promise((resolve) => setTimeout(resolve, Math.min(delay, MAX_TIMEOUT_DELAY)))
+        return this.executeRefresh(retryCount + 1, refreshToken)
       }
 
       // Max retries exceeded
@@ -256,9 +265,20 @@ export class RefreshEnginePlugin implements Plugin {
       refreshIn = Math.max(Math.floor(expiresIn / 2), MIN_REFRESH_INTERVAL)
     }
 
+    if (refreshIn > MAX_TIMEOUT_DELAY) {
+      // Too far away for a single timer: wait the longest supported delay,
+      // then recompute the schedule from the (unchanged) expiry.
+      this.scheduledRefreshTimeout = setTimeout(() => {
+        this.scheduledRefreshTimeout = null
+        this.scheduleRefresh()
+      }, MAX_TIMEOUT_DELAY)
+      return
+    }
+
     this.scheduledRefreshTimeout = setTimeout(() => {
       this.scheduledRefreshTimeout = null
       this.refresh().catch((error) => {
+        if (isSupersededError(error)) return // session ended; nothing to report
         console.error('[AuthKeeper] Scheduled refresh failed:', error)
       })
     }, refreshIn)
@@ -304,6 +324,18 @@ export class RefreshEnginePlugin implements Plugin {
   uninstall(): void {
     this.cancelScheduledRefresh()
   }
+}
+
+function supersededError(): AuthError {
+  return new AuthError(
+    'REFRESH_FAILED',
+    'Session changed while refreshing (logout or new login); refresh result discarded',
+    { context: { superseded: true } }
+  )
+}
+
+function isSupersededError(error: unknown): boolean {
+  return error instanceof AuthError && error.context?.['superseded'] === true
 }
 
 /**

@@ -53,7 +53,7 @@ auth.on('refresh', (event) => {
   console.log('Tokens refreshed, new expiry:', event.newExpiresAt)
 })
 
-// Refresh failures (context 'refresh') and storage failures (context 'storage')
+// Refresh, storage and plugin-install failures (context 'refresh' | 'storage' | 'plugin')
 auth.on('error', (event) => {
   console.error('Auth error:', event.context, event.error.code)
 })`

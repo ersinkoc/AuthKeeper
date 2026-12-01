@@ -4,7 +4,7 @@ export const SITE_CONFIG = {
   url: 'https://authkeeper.oxog.dev',
   npmPackage: '@oxog/authkeeper',
   repository: 'https://github.com/ersinkoc/AuthKeeper',
-  version: '1.2.0',
+  version: '1.2.1',
   author: 'Ersin KOÇ',
   license: 'MIT',
 } as const

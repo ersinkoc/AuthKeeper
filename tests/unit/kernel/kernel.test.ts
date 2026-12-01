@@ -32,7 +32,7 @@ describe('AuthKeeperKernel', () => {
       const options = kernel.getOptions()
       expect(options.autoRefresh).toBe(true)
       expect(options.refreshThreshold).toBe(60)
-      expect(options.syncTabs).toBe(true)
+      expect(options.syncTabs).toBe(false) // multi-tab sync is not implemented
     })
 
     it('should override default options', () => {

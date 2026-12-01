@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-01
+
+### Fixed
+
+- Tokens living longer than about 24.8 days (lifetime minus `refreshThreshold`
+  above the 2^31-1 ms `setTimeout` limit) were refreshed in an endless loop:
+  the overflowing timer fired after ~1 ms and every refresh scheduled the next
+  one immediately, hammering the refresh endpoint. Long waits are now split
+  into chunks and the refresh happens `refreshThreshold` seconds before expiry.
+- `clearTokens()` did not cancel the scheduled refresh, which later failed with
+  a `REFRESH_TOKEN_MISSING` error event and a `console.error`. A refresh retry
+  waiting out its backoff when the session is cleared, replaced or destroyed is
+  now abandoned (rejecting with `REFRESH_FAILED`, `context.superseded: true`)
+  instead of reporting a missing refresh token; scheduled refreshes abandoned
+  this way are not logged.
+- `register()` / `unregister()` were typed as returning `void` although they
+  return a promise, so a plugin whose `install()` failed produced an unhandled
+  promise rejection. They are now typed `Promise<void>`; `register()` rejects
+  for callers that await it and also emits an `error` event with the new
+  context `'plugin'` (and calls `onError`), so ignoring the promise no longer
+  causes an unhandled rejection. A plugin that failed to install is no longer
+  left half-registered, so it can be registered again.
+- `getOptions()` reported `syncTabs: true` although multi-tab sync is not
+  implemented. It now reports `false`; the option remains reserved.
+
 ## [1.2.0] - 2026-11-30
 
 1.1.0 was never published to npm; this release also ships everything listed

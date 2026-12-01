@@ -69,7 +69,7 @@ auth.setTokens({
       },
       {
         title: 'Automatic Refresh',
-        description: 'With autoRefresh (default true) a refresh is scheduled refreshThreshold seconds (default 60) before expiry. Concurrent refresh() calls share one request; failures are retried 3 times with exponential backoff (1 s, 2 s, 4 s) and then reported as an error event with code REFRESH_FAILED. A refresh that finishes after logout() or after a login with different tokens is discarded.'
+        description: 'With autoRefresh (default true) a refresh is scheduled refreshThreshold seconds (default 60) before expiry, also for tokens that live for months. clearTokens(), logout() and destroy() cancel it. Concurrent refresh() calls share one request; failures are retried 3 times with exponential backoff (1 s, 2 s, 4 s) and then reported as an error event with code REFRESH_FAILED. A refresh that finishes after logout() or after a login with different tokens is discarded.'
       },
       {
         title: 'Token Storage',

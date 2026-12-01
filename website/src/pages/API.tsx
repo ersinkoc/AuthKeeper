@@ -56,7 +56,7 @@ const auth = await createAuthKeeper({
       },
       {
         name: 'clearTokens()',
-        description: 'Clear all tokens (also from persistent storage). Does not emit an event or cancel a scheduled refresh; use logout() for that.',
+        description: 'Clear all tokens (also from persistent storage) and cancel the scheduled refresh. Does not emit an event; use logout() for that.',
         signature: 'clearTokens(): void',
         example: `auth.clearTokens()`,
       },
@@ -133,7 +133,7 @@ console.log('Time until expiry:', ms)`,
     methods: [
       {
         name: 'on()',
-        description: 'Subscribe to events. Emitted events: login (setTokens), logout, refresh and error (context: refresh or storage). Handlers run asynchronously (setTimeout 0), not inside the emitting call. The expired, storage-change and tab-sync types exist but are not emitted in this release.',
+        description: 'Subscribe to events. Emitted events: login (setTokens), logout, refresh and error (context: refresh, storage or plugin). Handlers run asynchronously (setTimeout 0), not inside the emitting call. The expired, storage-change and tab-sync types exist but are not emitted in this release.',
         signature: 'on<E extends EventType>(eventType: E, handler: EventHandler<E>): Unsubscribe',
         example: `const unsubscribe = auth.on('login', (event) => {
   console.log('User logged in:', event.tokens)
@@ -220,9 +220,9 @@ auth.logout({ redirect: '/login' })`,
     methods: [
       {
         name: 'register()',
-        description: 'Register and install a plugin (the plugins option does the same at creation time)',
-        signature: 'register(plugin: Plugin): void',
-        example: `auth.register({
+        description: 'Register and install a plugin (the plugins option does the same at creation time). Rejects if install() fails; the failure is also emitted as an error event with context plugin.',
+        signature: 'register(plugin: Plugin): Promise<void>',
+        example: `await auth.register({
   name: 'logger',
   version: '1.0.0',
   type: 'optional',
@@ -355,7 +355,7 @@ interface KernelOptions {
   storage?: StorageType | StorageAdapter // default 'memory'
   autoRefresh?: boolean // default true
   refreshThreshold?: number // seconds, default 60
-  syncTabs?: boolean // reserved, not implemented yet
+  syncTabs?: boolean // reserved, not implemented yet (getOptions() reports false)
   onError?: (error: AuthError) => void
   plugins?: Plugin[]
 }

@@ -221,8 +221,9 @@ auth.on('refresh', (event) => {
   console.log('Tokens refreshed:', event.tokens)
 })
 
-// Refresh failures (event.context === 'refresh') and storage failures
-// (event.context === 'storage'); event.error is an AuthError
+// Refresh failures (event.context === 'refresh'), storage failures
+// (event.context === 'storage') and plugin install failures
+// (event.context === 'plugin'); event.error is an AuthError
 auth.on('error', (event) => {
   console.error('Auth error:', event.error.code, event.error)
 })
@@ -285,7 +286,8 @@ const myPlugin: Plugin = {
   },
 }
 
-// Register custom plugin
+// Register custom plugin (rejects if install() fails; the failure is also
+// emitted as an 'error' event with context 'plugin')
 await auth.register(myPlugin)
 ```
 
@@ -381,7 +383,7 @@ interface KernelOptions {
   storage?: StorageType | StorageAdapter // Default: 'memory'
   plugins?: Plugin[]
   onError?: (error: AuthError) => void
-  syncTabs?: boolean // Reserved: multi-tab sync is not implemented yet
+  syncTabs?: boolean // Reserved: multi-tab sync is not implemented yet (getOptions() reports false)
 }
 ```
 

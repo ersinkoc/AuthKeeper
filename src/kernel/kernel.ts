@@ -43,7 +43,6 @@ export class AuthKeeperKernel implements AuthKeeper {
     this.options = {
       autoRefresh: true,
       refreshThreshold: 60,
-      syncTabs: true,
       ...options,
     }
 
@@ -167,6 +166,10 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Clear all tokens
    */
   clearTokens(): void {
+    // Nothing left to refresh: a pending scheduled refresh would only fail
+    // with REFRESH_TOKEN_MISSING
+    this.cancelScheduledRefresh()
+
     const tokenStore = this.pluginRegistry.getApi<TokenStoreAPI>('token-store')
     if (tokenStore) {
       tokenStore.clear()
@@ -385,10 +388,30 @@ export class AuthKeeperKernel implements AuthKeeper {
 
   /**
    * Register and install a plugin
+   *
+   * The returned promise rejects when the plugin cannot be registered or
+   * installed. The failure is also emitted as an 'error' event (context
+   * 'plugin') and passed to `onError`, so a caller that does not await the
+   * promise does not get an unhandled rejection.
    */
-  async register(plugin: Plugin): Promise<void> {
+  register(plugin: Plugin): Promise<void> {
+    const result = this.registerPlugin(plugin)
+    result.catch((error: AuthError) => {
+      // PluginRegistry only throws AuthError (CONFIG_ERROR)
+      this.emit({ type: 'error', error, context: 'plugin', timestamp: Date.now() })
+    })
+    return result
+  }
+
+  private async registerPlugin(plugin: Plugin): Promise<void> {
     this.pluginRegistry.register(plugin)
-    await this.pluginRegistry.install(plugin.name, this)
+    try {
+      await this.pluginRegistry.install(plugin.name, this)
+    } catch (error) {
+      // Drop the half-registered plugin so it can be registered again
+      await this.pluginRegistry.uninstall(plugin.name)
+      throw error
+    }
   }
 
   /**
@@ -468,6 +491,7 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Get current configuration
    */
   getOptions(): KernelOptions {
-    return { ...this.options }
+    // Multi-tab sync is not implemented: report the effective value
+    return { ...this.options, syncTabs: false }
   }
 }

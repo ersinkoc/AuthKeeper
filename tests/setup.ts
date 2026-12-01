@@ -4,6 +4,17 @@
  * This file runs before all tests to set up the testing environment.
  */
 
+import { Storage } from 'happy-dom'
+
+// Node 25+ ships its own Web Storage globals. Without --localstorage-file they
+// read as undefined and shadow the test environment's storages, so on those
+// versions give each test file fresh in-memory ones (as a browser would have).
+for (const name of ['localStorage', 'sessionStorage'] as const) {
+  if ((globalThis as Record<string, unknown>)[name] === undefined) {
+    Object.defineProperty(globalThis, name, { value: new Storage(), configurable: true, writable: true })
+  }
+}
+
 // Mock crypto API for PKCE tests
 const mockCrypto = {
   getRandomValues: <T extends ArrayBufferView>(array: T): T => {

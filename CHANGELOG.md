@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-02
+
 ### Fixed
 
 - `createFetch()` / `wrapFetch()`: a 401 for a request sent with the old access token, arriving after another request's refresh had already finished, started a second token refresh. Such a request is now retried with the current token without refreshing again (likewise a request sent before login is retried with the new token). A 401 for the current token still refreshes.

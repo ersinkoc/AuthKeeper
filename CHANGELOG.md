@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-02
+
 ### Fixed
 
 - `storage: 'localStorage'` / `'sessionStorage'` fell back to in-memory storage when the storage was full at startup (the availability probe's test write failed with `QuotaExceededError`). The session persisted before was then not restored, and `logout()` did not remove it, so it came back on a later page load. A full storage that holds data is now used: reading and removing work, and failed writes are reported as `'error'` events with context `'storage'` as before.

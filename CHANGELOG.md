@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-02
+
 ### Added
 
 - Framework adapters, replacing the placeholder entry points: `@oxog/authkeeper/react` (`AuthProvider`, `useAuth()`, `useAuthKeeper()`; `useSyncExternalStore`, signed-out state on the server and during hydration), `@oxog/authkeeper/vue` (`useAuth()` composable with read-only refs, `provideAuth()`, `injectAuth()`, `authKeeperPlugin()`) and `@oxog/authkeeper/svelte` (`createAuthStore()`, a readable store for Svelte 3–5). They share one state shape (`isAuthenticated`, `accessToken`, `user`, `expiresAt`, `error`), update on login / refresh / logout / error events and at token expiry, and stop listening on unmount.

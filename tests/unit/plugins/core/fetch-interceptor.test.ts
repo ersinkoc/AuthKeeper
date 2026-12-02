@@ -3,7 +3,10 @@
  */
 
 import { vi } from 'vitest'
-import { FetchInterceptorPlugin, createFetchInterceptorPlugin } from '../../../../src/plugins/core/fetch-interceptor'
+import {
+  FetchInterceptorPlugin,
+  createFetchInterceptorPlugin,
+} from '../../../../src/plugins/core/fetch-interceptor'
 import type { AuthKeeper } from '../../../../src/types'
 
 describe('FetchInterceptorPlugin', () => {
@@ -12,7 +15,9 @@ describe('FetchInterceptorPlugin', () => {
   let mockFetch: ReturnType<typeof vi.fn>
   let api: any
 
-  const createMockKernel = (accessToken: string | null = 'access-token-123'): Partial<AuthKeeper> => ({
+  const createMockKernel = (
+    accessToken: string | null = 'access-token-123',
+  ): Partial<AuthKeeper> => ({
     getAccessToken: vi.fn().mockReturnValue(accessToken),
     refresh: vi.fn().mockResolvedValue({
       accessToken: 'new-access-token',
@@ -20,12 +25,13 @@ describe('FetchInterceptorPlugin', () => {
     }),
   })
 
-  const createMockResponse = (status: number, body?: any): Response => ({
-    status,
-    ok: status >= 200 && status < 300,
-    json: vi.fn().mockResolvedValue(body),
-    text: vi.fn().mockResolvedValue(JSON.stringify(body)),
-  } as any)
+  const createMockResponse = (status: number, body?: any): Response =>
+    ({
+      status,
+      ok: status >= 200 && status < 300,
+      json: vi.fn().mockResolvedValue(body),
+      text: vi.fn().mockResolvedValue(JSON.stringify(body)),
+    }) as any
 
   beforeEach(() => {
     plugin = new FetchInterceptorPlugin()
@@ -69,7 +75,7 @@ describe('FetchInterceptorPlugin', () => {
         'https://api.example.com/users',
         expect.objectContaining({
           headers: expect.any(Headers),
-        })
+        }),
       )
 
       const callHeaders = mockFetch.mock.calls[0][1].headers
@@ -165,7 +171,9 @@ describe('FetchInterceptorPlugin', () => {
       await authFetch('https://other-api.com/data')
 
       // First call should have auth header
-      expect(mockFetch.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer access-token-123')
+      expect(mockFetch.mock.calls[0][1].headers.get('Authorization')).toBe(
+        'Bearer access-token-123',
+      )
 
       // Second call should NOT have auth header (not included)
       const secondCallHeaders = mockFetch.mock.calls[1][1]?.headers
@@ -180,7 +188,9 @@ describe('FetchInterceptorPlugin', () => {
       await authFetch('https://api.example.com/users')
       await authFetch('https://other-api.com/data')
 
-      expect(mockFetch.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer access-token-123')
+      expect(mockFetch.mock.calls[0][1].headers.get('Authorization')).toBe(
+        'Bearer access-token-123',
+      )
       expect(mockFetch.mock.calls[1][1]?.headers).toBeUndefined()
     })
 
@@ -192,7 +202,9 @@ describe('FetchInterceptorPlugin', () => {
       await authFetch('https://api.example.com/users')
       await authFetch('https://api.example.com/public/data')
 
-      expect(mockFetch.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer access-token-123')
+      expect(mockFetch.mock.calls[0][1].headers.get('Authorization')).toBe(
+        'Bearer access-token-123',
+      )
       expect(mockFetch.mock.calls[1][1]?.headers).toBeUndefined()
     })
 
@@ -204,7 +216,9 @@ describe('FetchInterceptorPlugin', () => {
       await authFetch('https://api.example.com/users')
       await authFetch('https://api.example.com/public/data')
 
-      expect(mockFetch.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer access-token-123')
+      expect(mockFetch.mock.calls[0][1].headers.get('Authorization')).toBe(
+        'Bearer access-token-123',
+      )
       expect(mockFetch.mock.calls[1][1]?.headers).toBeUndefined()
     })
 
@@ -217,7 +231,9 @@ describe('FetchInterceptorPlugin', () => {
       await authFetch('https://api.example.com/users')
       await authFetch('https://api.example.com/public/data')
 
-      expect(mockFetch.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer access-token-123')
+      expect(mockFetch.mock.calls[0][1].headers.get('Authorization')).toBe(
+        'Bearer access-token-123',
+      )
       expect(mockFetch.mock.calls[1][1]?.headers).toBeUndefined()
     })
 
@@ -233,8 +249,12 @@ describe('FetchInterceptorPlugin', () => {
       await authFetch('https://api.example.com/guest/data') // excluded
       await authFetch('https://other.com/data') // not included
 
-      expect(mockFetch.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer access-token-123')
-      expect(mockFetch.mock.calls[1][1].headers.get('Authorization')).toBe('Bearer access-token-123')
+      expect(mockFetch.mock.calls[0][1].headers.get('Authorization')).toBe(
+        'Bearer access-token-123',
+      )
+      expect(mockFetch.mock.calls[1][1].headers.get('Authorization')).toBe(
+        'Bearer access-token-123',
+      )
       expect(mockFetch.mock.calls[2][1]?.headers).toBeUndefined()
       expect(mockFetch.mock.calls[3][1]?.headers).toBeUndefined()
       expect(mockFetch.mock.calls[4][1]?.headers).toBeUndefined()
@@ -475,7 +495,7 @@ describe('FetchInterceptorPlugin', () => {
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({ name: 'Test User' }),
-        })
+        }),
       )
 
       const callHeaders = mockFetch.mock.calls[0][1].headers
@@ -526,11 +546,11 @@ describe('FetchInterceptorPlugin', () => {
       })
 
       const urls = [
-        'https://api.example.com/users',        // ✓ included
-        'https://api.example.com/public/info',  // ✗ excluded
-        'https://secure.site.com/data',         // ✓ included
-        'https://secure.site.com/guest/data',   // ✗ excluded
-        'https://random.com/api',               // ✗ not included
+        'https://api.example.com/users', // ✓ included
+        'https://api.example.com/public/info', // ✗ excluded
+        'https://secure.site.com/data', // ✓ included
+        'https://secure.site.com/guest/data', // ✗ excluded
+        'https://random.com/api', // ✗ not included
       ]
 
       for (const url of urls) {
@@ -538,9 +558,13 @@ describe('FetchInterceptorPlugin', () => {
       }
 
       // Check which calls have auth headers
-      expect(mockFetch.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer access-token-123')
+      expect(mockFetch.mock.calls[0][1].headers.get('Authorization')).toBe(
+        'Bearer access-token-123',
+      )
       expect(mockFetch.mock.calls[1][1]?.headers).toBeUndefined()
-      expect(mockFetch.mock.calls[2][1].headers.get('Authorization')).toBe('Bearer access-token-123')
+      expect(mockFetch.mock.calls[2][1].headers.get('Authorization')).toBe(
+        'Bearer access-token-123',
+      )
       expect(mockFetch.mock.calls[3][1]?.headers).toBeUndefined()
       expect(mockFetch.mock.calls[4][1]?.headers).toBeUndefined()
     })

@@ -4,7 +4,13 @@
 
 import { vi } from 'vitest'
 import { EventBus } from '../../../src/kernel/event-bus'
-import { AuthError, type LoginEvent, type LogoutEvent, type RefreshEvent, type ErrorEvent } from '../../../src/types'
+import {
+  AuthError,
+  type LoginEvent,
+  type LogoutEvent,
+  type RefreshEvent,
+  type ErrorEvent,
+} from '../../../src/types'
 
 describe('EventBus', () => {
   let eventBus: EventBus
@@ -276,7 +282,7 @@ describe('EventBus', () => {
 
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         expect.stringContaining('[AuthKeeper] Error in event handler for login:'),
-        error
+        error,
       )
 
       consoleErrorSpy.mockRestore()
@@ -299,7 +305,13 @@ describe('EventBus', () => {
       // Every handler of the type gone before delivery
       const only = vi.fn()
       const offOnly = eventBus.on('refresh', only)
-      eventBus.emit({ type: 'refresh', tokens: { accessToken: 'a' }, previousExpiresAt: null, newExpiresAt: null, timestamp: 3 })
+      eventBus.emit({
+        type: 'refresh',
+        tokens: { accessToken: 'a' },
+        previousExpiresAt: null,
+        newExpiresAt: null,
+        timestamp: 3,
+      })
       offOnly()
       vi.runAllTimers()
       expect(only).not.toHaveBeenCalled()

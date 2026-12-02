@@ -19,9 +19,7 @@ import { AuthError, type TokenPayload, type TokenHeader } from '../types'
  * @returns Decoded header and payload
  * @throws {AuthError} If token format is invalid
  */
-export function decodeJwt<T = TokenPayload>(
-  token: string
-): { header: TokenHeader; payload: T } {
+export function decodeJwt<T = TokenPayload>(token: string): { header: TokenHeader; payload: T } {
   // JWT format: header.payload.signature
   const parts = token.split('.')
   const [headerPart, payloadPart] = parts
@@ -169,7 +167,7 @@ export function getTimeUntilExpiry(token: string): number | null {
  */
 export function getClaim<K extends keyof TokenPayload>(
   token: string,
-  claim: K
+  claim: K,
 ): TokenPayload[K] | undefined {
   try {
     const payload = decodePayload(token)
@@ -188,7 +186,7 @@ export function getClaim<K extends keyof TokenPayload>(
  */
 export function getClaims<K extends keyof TokenPayload>(
   token: string,
-  claims: K[]
+  claims: K[],
 ): Partial<Pick<TokenPayload, K>> {
   try {
     const payload = decodePayload(token)

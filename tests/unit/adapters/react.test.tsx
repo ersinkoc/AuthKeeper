@@ -22,7 +22,10 @@ function Status({ onRender }: { onRender?: () => void }) {
 
 describe('React adapter', () => {
   let auth: AuthKeeper
-  const refreshToken = vi.fn(async () => ({ accessToken: createTestToken({ sub: 'refreshed' }), refreshToken: 'r2' }))
+  const refreshToken = vi.fn(async () => ({
+    accessToken: createTestToken({ sub: 'refreshed' }),
+    refreshToken: 'r2',
+  }))
 
   beforeEach(async () => {
     vi.useFakeTimers()
@@ -39,7 +42,7 @@ describe('React adapter', () => {
         <AuthProvider auth={auth}>
           <Status />
         </AuthProvider>
-      </StrictMode>
+      </StrictMode>,
     )
     expect(screen.getByText('out')).toBeTruthy()
 
@@ -51,7 +54,14 @@ describe('React adapter', () => {
     await flush()
     expect(screen.getByText('in:refreshed')).toBeTruthy()
 
-    act(() => auth.emit({ type: 'error', error: new Error('x') as never, context: 'network', timestamp: 0 }))
+    act(() =>
+      auth.emit({
+        type: 'error',
+        error: new Error('x') as never,
+        context: 'network',
+        timestamp: 0,
+      }),
+    )
     await flush()
     expect(screen.getByText('in:refreshed error:x')).toBeTruthy()
 
@@ -68,7 +78,9 @@ describe('React adapter', () => {
       offs.push(off)
       return off
     }) as typeof auth.on)
-    const view = render(<Status />, { wrapper: ({ children }) => <AuthProvider auth={auth}>{children}</AuthProvider> })
+    const view = render(<Status />, {
+      wrapper: ({ children }) => <AuthProvider auth={auth}>{children}</AuthProvider>,
+    })
     expect(offs.length).toBeGreaterThan(0)
     view.unmount()
     expect(offs.every((off) => off.mock.calls.length === 1)).toBe(true)
@@ -80,7 +92,7 @@ describe('React adapter', () => {
     render(
       <AuthProvider auth={auth}>
         <Status onRender={onRender} />
-      </AuthProvider>
+      </AuthProvider>,
     )
     const renders = onRender.mock.calls.length
     act(() => auth.emit({ type: 'logout', reason: 'manual', timestamp: 0 }))
@@ -106,7 +118,7 @@ describe('React adapter', () => {
     const html = renderToString(
       <AuthProvider auth={auth}>
         <Status />
-      </AuthProvider>
+      </AuthProvider>,
     )
     expect(html).toContain('out')
   })

@@ -32,7 +32,10 @@ describe('regressions 1.3.1', () => {
         autoRefresh: false,
         refreshToken: async () => {
           refreshes++
-          return { accessToken: `access-${refreshes + 1}`, refreshToken: `refresh-${refreshes + 1}` }
+          return {
+            accessToken: `access-${refreshes + 1}`,
+            refreshToken: `refresh-${refreshes + 1}`,
+          }
         },
       })
       auth.setTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' })
@@ -59,7 +62,12 @@ describe('regressions 1.3.1', () => {
 
       // 1.3.0 refreshed a second time
       expect(refreshes).toBe(1)
-      expect(sent).toEqual(['Bearer access-1', 'Bearer access-1', 'Bearer access-2', 'Bearer access-2'])
+      expect(sent).toEqual([
+        'Bearer access-1',
+        'Bearer access-1',
+        'Bearer access-2',
+        'Bearer access-2',
+      ])
     })
 
     it('retries a request sent before login with the new token, without refreshing', async () => {
@@ -130,7 +138,7 @@ describe('regressions 1.3.1', () => {
       const kernel = new AuthKeeperKernel({ autoRefresh: false, refreshToken: refreshFn })
       await kernel.register(createTokenStorePlugin())
       await kernel.register(
-        createRefreshEnginePlugin({ refreshFn, maxRetries: 1, retryDelay: 60_000, onRefreshStart })
+        createRefreshEnginePlugin({ refreshFn, maxRetries: 1, retryDelay: 60_000, onRefreshStart }),
       )
       kernel.setTokens({ accessToken: 'a', refreshToken: 'r' })
 

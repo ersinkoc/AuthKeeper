@@ -9,7 +9,11 @@ import { createTestToken } from '../../fixtures/test-tokens'
 const Status = defineComponent({
   setup() {
     const { isAuthenticated, user, error } = useAuth()
-    return () => h('p', `${isAuthenticated.value ? `in:${String(user.value?.sub)}` : 'out'}${error.value ? ` error:${error.value.message}` : ''}`)
+    return () =>
+      h(
+        'p',
+        `${isAuthenticated.value ? `in:${String(user.value?.sub)}` : 'out'}${error.value ? ` error:${error.value.message}` : ''}`,
+      )
   },
 })
 
@@ -20,7 +24,10 @@ describe('Vue adapter', () => {
     vi.useFakeTimers()
     auth = await createAuthKeeper({
       autoRefresh: false,
-      refreshToken: async () => ({ accessToken: createTestToken({ sub: 'refreshed' }), refreshToken: 'r2' }),
+      refreshToken: async () => ({
+        accessToken: createTestToken({ sub: 'refreshed' }),
+        refreshToken: 'r2',
+      }),
     })
   })
   afterEach(() => {

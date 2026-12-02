@@ -439,7 +439,7 @@ describe('TokenStorePlugin', () => {
       expect(onSet).toHaveBeenCalledWith(
         expect.objectContaining({
           accessToken: 'test',
-        })
+        }),
       )
     })
 

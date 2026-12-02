@@ -26,9 +26,7 @@ export function base64UrlEncode(buffer: Uint8Array): string {
   // btoa is available in browsers, Web Workers, Deno, edge runtimes and
   // Node.js >= 16; Buffer is only a fallback for older Node.js.
   const base64 =
-    typeof btoa === 'function'
-      ? btoa(binary)
-      : Buffer.from(binary, 'binary').toString('base64')
+    typeof btoa === 'function' ? btoa(binary) : Buffer.from(binary, 'binary').toString('base64')
 
   // Convert to Base64URL format
   return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -63,7 +61,7 @@ export function base64UrlDecode(str: string): string {
       .map((c) => {
         return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)
       })
-      .join('')
+      .join(''),
   )
 }
 

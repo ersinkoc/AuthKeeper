@@ -13,7 +13,10 @@ describe('Svelte adapter', () => {
     vi.useFakeTimers()
     auth = await createAuthKeeper({
       autoRefresh: false,
-      refreshToken: async () => ({ accessToken: createTestToken({ sub: 'refreshed' }), refreshToken: 'r2' }),
+      refreshToken: async () => ({
+        accessToken: createTestToken({ sub: 'refreshed' }),
+        refreshToken: 'r2',
+      }),
     })
   })
   afterEach(() => {

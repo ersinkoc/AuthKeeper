@@ -195,7 +195,7 @@ describe('cookie utilities', () => {
       })
 
       expect(result).toBe(
-        'token=abc123; Path=/; Domain=example.com; Max-Age=3600; Secure; SameSite=Strict; HttpOnly'
+        'token=abc123; Path=/; Domain=example.com; Max-Age=3600; Secure; SameSite=Strict; HttpOnly',
       )
     })
 

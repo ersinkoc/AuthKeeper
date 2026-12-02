@@ -38,7 +38,7 @@ describe('crypto utilities', () => {
 
     it('should throw error for length < 43', () => {
       expect(() => generateCodeVerifier(42)).toThrow(
-        'Code verifier length must be between 43 and 128 characters'
+        'Code verifier length must be between 43 and 128 characters',
       )
       expect(() => generateCodeVerifier(0)).toThrow()
       expect(() => generateCodeVerifier(-1)).toThrow()
@@ -46,7 +46,7 @@ describe('crypto utilities', () => {
 
     it('should throw error for length > 128', () => {
       expect(() => generateCodeVerifier(129)).toThrow(
-        'Code verifier length must be between 43 and 128 characters'
+        'Code verifier length must be between 43 and 128 characters',
       )
       expect(() => generateCodeVerifier(200)).toThrow()
     })
@@ -248,7 +248,7 @@ describe('crypto utilities', () => {
 
       try {
         // Remove crypto.randomUUID
-        (crypto as any).randomUUID = undefined
+        ;(crypto as any).randomUUID = undefined
 
         const uuid = generateUuid()
 

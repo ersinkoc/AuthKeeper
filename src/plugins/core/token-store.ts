@@ -238,8 +238,9 @@ export class TokenStorePlugin implements Plugin {
 
   private reportStorageError(message: string, cause?: unknown): void {
     const error = new AuthError('STORAGE_ERROR', message, {
-      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- a non-Error cause is kept as its string form
-      cause: cause === undefined ? undefined : cause instanceof Error ? cause : new Error(String(cause)),
+      cause:
+        // eslint-disable-next-line @typescript-eslint/no-base-to-string -- a non-Error cause is kept as its string form
+        cause === undefined ? undefined : cause instanceof Error ? cause : new Error(String(cause)),
     })
     if (this.kernel && typeof this.kernel.emit === 'function') {
       this.kernel.emit({ type: 'error', error, context: 'storage', timestamp: Date.now() })

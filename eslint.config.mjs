@@ -1,3 +1,3 @@
-import { oxogConfig } from './eslint.base.mjs';
+import { oxogConfig } from './eslint.base.mjs'
 
-export default oxogConfig({ browser: true });
+export default oxogConfig({ browser: true })

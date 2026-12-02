@@ -3,7 +3,10 @@
  */
 
 import { vi, type Mock } from 'vitest'
-import { RefreshEnginePlugin, createRefreshEnginePlugin } from '../../../../src/plugins/core/refresh-engine'
+import {
+  RefreshEnginePlugin,
+  createRefreshEnginePlugin,
+} from '../../../../src/plugins/core/refresh-engine'
 import type { AuthKeeper, TokenSet, RefreshTokenFn } from '../../../../src/types'
 
 describe('RefreshEnginePlugin', () => {
@@ -59,7 +62,7 @@ describe('RefreshEnginePlugin', () => {
     it('should use custom threshold', () => {
       const p = new RefreshEnginePlugin({
         refreshFn: mockRefreshFn,
-        threshold: 30
+        threshold: 30,
       })
       p.install(mockKernel as AuthKeeper)
 
@@ -75,7 +78,7 @@ describe('RefreshEnginePlugin', () => {
     it('should use custom maxRetries', () => {
       const p = new RefreshEnginePlugin({
         refreshFn: mockRefreshFn,
-        maxRetries: 5
+        maxRetries: 5,
       })
       expect(p).toBeDefined()
     })
@@ -140,7 +143,7 @@ describe('RefreshEnginePlugin', () => {
         expect.objectContaining({
           type: 'refresh',
           tokens: expect.any(Object),
-        })
+        }),
       )
     })
 
@@ -155,7 +158,7 @@ describe('RefreshEnginePlugin', () => {
         expect.objectContaining({
           type: 'error',
           context: 'refresh',
-        })
+        }),
       )
 
       // Ensure no pending timers
@@ -177,10 +180,17 @@ describe('RefreshEnginePlugin', () => {
   describe('refresh queue (concurrent requests)', () => {
     it('should queue concurrent refresh requests', async () => {
       // Make refresh slow
-      mockRefreshFn.mockImplementation(() =>
-        new Promise((resolve) => setTimeout(() => resolve({
-          accessToken: 'new-token',
-        }), 100))
+      mockRefreshFn.mockImplementation(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(
+              () =>
+                resolve({
+                  accessToken: 'new-token',
+                }),
+              100,
+            ),
+          ),
       )
 
       // Start 3 concurrent refreshes
@@ -327,7 +337,7 @@ describe('RefreshEnginePlugin', () => {
         expect.objectContaining({
           type: 'error',
           context: 'refresh',
-        })
+        }),
       )
 
       // Clean up any pending timers
@@ -414,7 +424,7 @@ describe('RefreshEnginePlugin', () => {
 
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         '[AuthKeeper] Immediate refresh failed:',
-        expect.any(Error)
+        expect.any(Error),
       )
       consoleErrorSpy.mockRestore()
     })
@@ -602,9 +612,7 @@ describe('RefreshEnginePlugin', () => {
       expect(onRefreshStart).toHaveBeenCalled()
       expect(onRefreshSuccess).toHaveBeenCalled()
       expect(mockKernel.setTokens).toHaveBeenCalledWith(tokens)
-      expect(mockKernel.emit).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'refresh' })
-      )
+      expect(mockKernel.emit).toHaveBeenCalledWith(expect.objectContaining({ type: 'refresh' }))
     })
 
     it('should auto-schedule after successful refresh', async () => {

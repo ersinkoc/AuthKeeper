@@ -71,7 +71,7 @@ export function useAuth(auth?: AuthKeeper): UseAuthReturn {
   if (!instance) {
     throw new AuthError(
       'CONFIG_ERROR',
-      'useAuth() needs an AuthKeeper instance: pass it or render inside <AuthProvider auth={...}>'
+      'useAuth() needs an AuthKeeper instance: pass it or render inside <AuthProvider auth={...}>',
     )
   }
 
@@ -84,7 +84,7 @@ export function useAuth(auth?: AuthKeeper): UseAuthReturn {
       logout: (options?: LogoutOptions) => instance.logout(options),
       refresh: () => instance.refresh(),
     }),
-    [instance]
+    [instance],
   )
 
   return useMemo(() => ({ ...state, ...actions }), [state, actions])

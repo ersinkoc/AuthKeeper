@@ -69,7 +69,7 @@ describe('regressions', () => {
       await authFetch(
         new Request('https://api.example.com/x', {
           headers: { 'X-Trace': 'abc', 'Content-Type': 'application/json' },
-        })
+        }),
       )
       expect(seen?.get('Authorization')).toBe('Bearer tok')
       expect(seen?.get('X-Trace')).toBe('abc')
@@ -82,7 +82,9 @@ describe('regressions', () => {
     it('honours maxRetries > 1', async () => {
       const base = vi.fn(async () => new Response(null, { status: 401 }))
       globalThis.fetch = base
-      const refreshFn = vi.fn().mockResolvedValue({ accessToken: 'n', refreshToken: 'r', expiresIn: 3600 })
+      const refreshFn = vi
+        .fn()
+        .mockResolvedValue({ accessToken: 'n', refreshToken: 'r', expiresIn: 3600 })
       const auth = await createAuthKeeper({ refreshToken: refreshFn })
       auth.setTokens({ accessToken: 'old', refreshToken: 'r', expiresIn: 3600 })
       const res = await auth.createFetch({ maxRetries: 2 })('https://api.example.com/x')
@@ -114,10 +116,14 @@ describe('regressions', () => {
         .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       globalThis.fetch = base
       const auth = await createAuthKeeper({
-        refreshToken: vi.fn().mockResolvedValue({ accessToken: 'n', refreshToken: 'r', expiresIn: 3600 }),
+        refreshToken: vi
+          .fn()
+          .mockResolvedValue({ accessToken: 'n', refreshToken: 'r', expiresIn: 3600 }),
       })
       auth.setTokens({ accessToken: 'old', refreshToken: 'r', expiresIn: 3600 })
-      await expect(auth.createFetch()('https://api.example.com/x')).rejects.toThrow('Failed to fetch')
+      await expect(auth.createFetch()('https://api.example.com/x')).rejects.toThrow(
+        'Failed to fetch',
+      )
       auth.destroy()
     })
   })
@@ -161,7 +167,7 @@ describe('regressions', () => {
       // Replace the default engine with one that does not retry, to keep the test fast
       await auth.unregister('refresh-engine')
       await auth.register(
-        new RefreshEnginePlugin({ refreshFn: vi.fn().mockRejectedValue(cause), maxRetries: 0 })
+        new RefreshEnginePlugin({ refreshFn: vi.fn().mockRejectedValue(cause), maxRetries: 0 }),
       )
       auth.setTokens({ accessToken: 'tok', refreshToken: 'r', expiresIn: 3600 })
       const err = await auth.refresh().catch((e: unknown) => e)
@@ -176,7 +182,7 @@ describe('regressions', () => {
     const auth = await createAuthKeeper({ refreshToken: vi.fn() })
     await auth.unregister('refresh-engine')
     await auth.register(
-      new RefreshEnginePlugin({ refreshFn: vi.fn().mockRejectedValue('boom'), maxRetries: 0 })
+      new RefreshEnginePlugin({ refreshFn: vi.fn().mockRejectedValue('boom'), maxRetries: 0 }),
     )
     auth.setTokens({ accessToken: 'tok', refreshToken: 'r', expiresIn: 3600 })
     const err = (await auth.refresh().catch((e: unknown) => e)) as AuthError
@@ -253,11 +259,13 @@ describe('regressions', () => {
     it('keeps refreshing instead of silently stopping after the first refresh', async () => {
       vi.useFakeTimers()
       // Server always issues 30s tokens, threshold is the default 60s
-      const refreshFn = vi.fn(async (): Promise<TokenSet> => ({
-        accessToken: 'a',
-        refreshToken: 'r',
-        expiresIn: 30,
-      }))
+      const refreshFn = vi.fn(
+        async (): Promise<TokenSet> => ({
+          accessToken: 'a',
+          refreshToken: 'r',
+          expiresIn: 30,
+        }),
+      )
       const auth = await createAuthKeeper({ refreshToken: refreshFn })
       auth.setTokens({ accessToken: 'a0', refreshToken: 'r0', expiresIn: 30 })
 
@@ -277,9 +285,7 @@ describe('regressions', () => {
   describe('refresh race with logout / re-login', () => {
     it('a refresh that completes after logout() does not log the user back in', async () => {
       let resolveRefresh!: (t: TokenSet) => void
-      const refreshFn = vi.fn(
-        () => new Promise<TokenSet>((resolve) => (resolveRefresh = resolve))
-      )
+      const refreshFn = vi.fn(() => new Promise<TokenSet>((resolve) => (resolveRefresh = resolve)))
       const storage = new MemoryStorageAdapter()
       const auth = await createAuthKeeper({ refreshToken: refreshFn, storage })
       auth.setTokens({ accessToken: 'old', refreshToken: 'r1', expiresIn: 3600 })
@@ -317,9 +323,7 @@ describe('regressions', () => {
 
     it('a stale refresh does not overwrite tokens from a newer login', async () => {
       let resolveRefresh!: (t: TokenSet) => void
-      const refreshFn = vi.fn(
-        () => new Promise<TokenSet>((resolve) => (resolveRefresh = resolve))
-      )
+      const refreshFn = vi.fn(() => new Promise<TokenSet>((resolve) => (resolveRefresh = resolve)))
       const auth = await createAuthKeeper({ refreshToken: refreshFn })
       auth.setTokens({ accessToken: 'userA', refreshToken: 'rA', expiresIn: 3600 })
 
@@ -338,11 +342,13 @@ describe('regressions', () => {
   describe('autoRefresh: false', () => {
     it('a manual refresh does not start automatic refreshes', async () => {
       vi.useFakeTimers()
-      const refreshFn = vi.fn(async (): Promise<TokenSet> => ({
-        accessToken: 'a',
-        refreshToken: 'r',
-        expiresIn: 120,
-      }))
+      const refreshFn = vi.fn(
+        async (): Promise<TokenSet> => ({
+          accessToken: 'a',
+          refreshToken: 'r',
+          expiresIn: 120,
+        }),
+      )
       const auth = await createAuthKeeper({ refreshToken: refreshFn, autoRefresh: false })
       auth.setTokens({ accessToken: 'a0', refreshToken: 'r0', expiresIn: 120 })
       await auth.refresh()
@@ -355,12 +361,9 @@ describe('regressions', () => {
   })
 
   describe('isValidJwtFormat()', () => {
-    it.each([['..'], ['a.b.c'], ['e30.e30'], ['bnVsbA.bnVsbA.sig']])(
-      'rejects %s',
-      (token) => {
-        expect(isValidJwtFormat(token)).toBe(false)
-      }
-    )
+    it.each([['..'], ['a.b.c'], ['e30.e30'], ['bnVsbA.bnVsbA.sig']])('rejects %s', (token) => {
+      expect(isValidJwtFormat(token)).toBe(false)
+    })
 
     it('accepts a structurally valid JWT', () => {
       expect(isValidJwtFormat(createTestToken({ sub: 'u' }))).toBe(true)

@@ -3,7 +3,13 @@
  */
 
 import { vi } from 'vitest'
-import { createAuthKeeper, type AuthError, type Plugin, type AuthKeeper, type TokenSet } from '../../src/index'
+import {
+  createAuthKeeper,
+  type AuthError,
+  type Plugin,
+  type AuthKeeper,
+  type TokenSet,
+} from '../../src/index'
 
 describe('README examples', () => {
   const realFetch = globalThis.fetch
@@ -26,7 +32,11 @@ describe('README examples', () => {
       autoRefresh: true,
       refreshThreshold: 60,
     })
-    auth.setTokens({ accessToken: 'your-access-token', refreshToken: 'your-refresh-token', expiresIn: 3600 })
+    auth.setTokens({
+      accessToken: 'your-access-token',
+      refreshToken: 'your-refresh-token',
+      expiresIn: 3600,
+    })
 
     // Token storage
     const persisted = await createAuthKeeper({

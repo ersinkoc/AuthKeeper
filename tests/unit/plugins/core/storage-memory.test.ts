@@ -2,7 +2,10 @@
  * Tests for MemoryStorageAdapter
  */
 
-import { MemoryStorageAdapter, createMemoryStorage } from '../../../../src/plugins/core/storage-memory'
+import {
+  MemoryStorageAdapter,
+  createMemoryStorage,
+} from '../../../../src/plugins/core/storage-memory'
 
 describe('MemoryStorageAdapter', () => {
   let storage: MemoryStorageAdapter

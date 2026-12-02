@@ -13,7 +13,13 @@ import {
   type ComputedRef,
   type InjectionKey,
 } from 'vue'
-import { AuthError, type AuthKeeper, type LogoutOptions, type TokenPayload, type TokenSet } from '../../types'
+import {
+  AuthError,
+  type AuthKeeper,
+  type LogoutOptions,
+  type TokenPayload,
+  type TokenSet,
+} from '../../types'
 import { createAuthSource } from '../auth-source'
 
 const AUTH_KEY: InjectionKey<AuthKeeper> = Symbol('authkeeper')
@@ -33,7 +39,10 @@ export function provideAuth(auth: AuthKeeper): void {
 export function injectAuth(): AuthKeeper {
   const auth = inject(AUTH_KEY, null)
   if (!auth) {
-    throw new AuthError('CONFIG_ERROR', 'No AuthKeeper provided: call provideAuth(auth) in an ancestor')
+    throw new AuthError(
+      'CONFIG_ERROR',
+      'No AuthKeeper provided: call provideAuth(auth) in an ancestor',
+    )
   }
   return auth
 }

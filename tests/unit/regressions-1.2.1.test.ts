@@ -47,7 +47,11 @@ describe('regressions 1.2.1', () => {
 
     it('logout during the waiting chunk cancels the refresh', async () => {
       vi.useFakeTimers()
-      const refreshToken = vi.fn(async () => ({ accessToken: 'n', refreshToken: 'r', expiresIn: 60 * DAY }))
+      const refreshToken = vi.fn(async () => ({
+        accessToken: 'n',
+        refreshToken: 'r',
+        expiresIn: 60 * DAY,
+      }))
       const auth = await createAuthKeeper({ refreshToken })
       auth.setTokens({ accessToken: 'a', refreshToken: 'r', expiresIn: 60 * DAY })
       auth.logout()
@@ -61,7 +65,11 @@ describe('regressions 1.2.1', () => {
     it('cancels the scheduled refresh (no REFRESH_TOKEN_MISSING error later)', async () => {
       vi.useFakeTimers()
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-      const refreshToken = vi.fn(async () => ({ accessToken: 'n', refreshToken: 'r', expiresIn: 3600 }))
+      const refreshToken = vi.fn(async () => ({
+        accessToken: 'n',
+        refreshToken: 'r',
+        expiresIn: 3600,
+      }))
       const onError = vi.fn()
       const auth = await createAuthKeeper({ refreshToken, refreshThreshold: 0, onError })
       auth.setTokens({ accessToken: 'a', refreshToken: 'r', expiresIn: 10 })
@@ -127,8 +135,15 @@ describe('regressions 1.2.1', () => {
     })
 
     it('is typed as returning a Promise', async () => {
-      const auth: AuthKeeper = await createAuthKeeper({ refreshToken: async () => ({ accessToken: 'x' }) })
-      const result: Promise<void> = auth.register({ name: 'ok', version: '1.0.0', type: 'optional', install() {} })
+      const auth: AuthKeeper = await createAuthKeeper({
+        refreshToken: async () => ({ accessToken: 'x' }),
+      })
+      const result: Promise<void> = auth.register({
+        name: 'ok',
+        version: '1.0.0',
+        type: 'optional',
+        install() {},
+      })
       await expect(result).resolves.toBeUndefined()
       const removed: Promise<void> = auth.unregister('ok')
       await expect(removed).resolves.toBeUndefined()
@@ -141,7 +156,10 @@ describe('regressions 1.2.1', () => {
       process.on('unhandledRejection', onUnhandled)
       try {
         const onError = vi.fn()
-        const auth = await createAuthKeeper({ refreshToken: async () => ({ accessToken: 'x' }), onError })
+        const auth = await createAuthKeeper({
+          refreshToken: async () => ({ accessToken: 'x' }),
+          onError,
+        })
         const events: Array<{ context: string; code: string }> = []
         auth.on('error', (e) => events.push({ context: e.context, code: e.error.code }))
 
@@ -162,7 +180,7 @@ describe('regressions 1.2.1', () => {
       await expect(auth.register(badPlugin('p'))).rejects.toThrow('Failed to install plugin "p"')
       expect(auth.listPlugins().map((p) => p.name)).not.toContain('p')
       await expect(
-        auth.register({ name: 'p', version: '1.0.0', type: 'optional', install() {} })
+        auth.register({ name: 'p', version: '1.0.0', type: 'optional', install() {} }),
       ).resolves.toBeUndefined()
       expect(auth.listPlugins().find((p) => p.name === 'p')?.enabled).toBe(true)
       auth.destroy()
@@ -171,7 +189,7 @@ describe('regressions 1.2.1', () => {
     it('rejecting a duplicate name keeps the existing plugin', async () => {
       const auth = await createAuthKeeper({ refreshToken: async () => ({ accessToken: 'x' }) })
       await expect(
-        auth.register({ name: 'token-store', version: '1.0.0', type: 'optional', install() {} })
+        auth.register({ name: 'token-store', version: '1.0.0', type: 'optional', install() {} }),
       ).rejects.toThrow('already registered')
       expect(auth.listPlugins().find((p) => p.name === 'token-store')?.enabled).toBe(true)
       auth.destroy()

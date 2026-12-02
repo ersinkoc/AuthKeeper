@@ -30,7 +30,7 @@ export class WebStorageAdapter implements StorageAdapter {
 
   constructor(
     private storage: Storage,
-    options: WebStorageOptions = {}
+    options: WebStorageOptions = {},
   ) {
     this.prefix = options.prefix ?? 'authkeeper:'
   }
@@ -94,7 +94,10 @@ export class CookieStorageAdapter implements StorageAdapter {
     this.keys.add(key)
     // Browsers silently drop cookies that are too large (~4 KB); surface it.
     if (typeof document !== 'undefined' && this.get(key) !== value) {
-      throw new AuthError('STORAGE_ERROR', `Cookie "${this.prefix + key}" was not stored (too large or blocked)`)
+      throw new AuthError(
+        'STORAGE_ERROR',
+        `Cookie "${this.prefix + key}" was not stored (too large or blocked)`,
+      )
     }
   }
 
@@ -131,7 +134,7 @@ function getWebStorage(type: 'localStorage' | 'sessionStorage'): Storage | undef
  * @throws {AuthError} CONFIG_ERROR for an unknown storage type
  */
 export function resolveStorage(
-  storage: StorageType | StorageAdapter | undefined
+  storage: StorageType | StorageAdapter | undefined,
 ): StorageAdapter | undefined {
   if (storage === undefined || storage === 'memory') {
     return undefined

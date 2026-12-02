@@ -83,11 +83,14 @@ export function createAuthSource(auth: AuthKeeper): AuthSource {
       timer = null
       const ms = auth.getAccessToken() ? auth.getTimeUntilExpiry() : null
       if (!ms) return
-      timer = setTimeout(() => {
-        timer = null
-        listener()
-        scheduleExpiry()
-      }, Math.min(ms, MAX_TIMEOUT_DELAY))
+      timer = setTimeout(
+        () => {
+          timer = null
+          listener()
+          scheduleExpiry()
+        },
+        Math.min(ms, MAX_TIMEOUT_DELAY),
+      )
     }
 
     const changed = (): void => {

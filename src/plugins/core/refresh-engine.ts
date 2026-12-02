@@ -7,7 +7,13 @@
  * - Retries with exponential backoff
  */
 
-import { AuthError, type Plugin, type TokenSet, type AuthKeeper, type RefreshTokenFn } from '../../types'
+import {
+  AuthError,
+  type Plugin,
+  type TokenSet,
+  type AuthKeeper,
+  type RefreshTokenFn,
+} from '../../types'
 
 /** Minimum delay between two automatic refreshes (ms) */
 const MIN_REFRESH_INTERVAL = 1000
@@ -373,7 +379,7 @@ function supersededError(): AuthError {
   return new AuthError(
     'REFRESH_FAILED',
     'Session changed while refreshing (logout or new login); refresh result discarded',
-    { context: { superseded: true } }
+    { context: { superseded: true } },
   )
 }
 

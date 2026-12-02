@@ -61,7 +61,7 @@ export async function createAuthKeeper(options: KernelOptions): Promise<AuthKeep
     createRefreshEnginePlugin({
       refreshFn: options.refreshToken,
       threshold: options.refreshThreshold,
-    })
+    }),
   )
 
   // 5. fetch-interceptor

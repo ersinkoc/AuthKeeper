@@ -95,7 +95,7 @@ export function getCookie(name: string): string | null {
 export function serializeCookie(
   name: string,
   value: string,
-  attributes: CookieAttributes = {}
+  attributes: CookieAttributes = {},
 ): string {
   let cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}`
 
@@ -155,7 +155,10 @@ export function setCookie(name: string, value: string, attributes: CookieAttribu
  * @param name - Cookie name
  * @param attributes - Cookie attributes (path and domain should match original)
  */
-export function deleteCookie(name: string, attributes: Omit<CookieAttributes, 'maxAge' | 'expires'> = {}): void {
+export function deleteCookie(
+  name: string,
+  attributes: Omit<CookieAttributes, 'maxAge' | 'expires'> = {},
+): void {
   if (typeof document === 'undefined') {
     return
   }

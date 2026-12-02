@@ -267,9 +267,7 @@ export type AuthEvent =
 /**
  * Event handler function type
  */
-export type EventHandler<E extends EventType> = (
-  event: Extract<AuthEvent, { type: E }>
-) => void
+export type EventHandler<E extends EventType> = (event: Extract<AuthEvent, { type: E }>) => void
 
 /**
  * Unsubscribe function returned from event handlers
@@ -411,10 +409,7 @@ export interface LogoutOptions {
 /**
  * Authenticated fetch function
  */
-export type AuthFetch = (
-  input: RequestInfo | URL,
-  init?: RequestInit
-) => Promise<Response>
+export type AuthFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 
 /**
  * Fetch interceptor options

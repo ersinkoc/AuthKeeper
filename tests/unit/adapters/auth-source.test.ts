@@ -55,7 +55,12 @@ describe('createAuthSource', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(listener).toHaveBeenCalledTimes(1)
 
-    auth.emit({ type: 'error', error: new AuthError('NETWORK_ERROR', 'boom'), context: 'network', timestamp: 0 })
+    auth.emit({
+      type: 'error',
+      error: new AuthError('NETWORK_ERROR', 'boom'),
+      context: 'network',
+      timestamp: 0,
+    })
     await vi.advanceTimersByTimeAsync(0)
     expect(source.getState().error?.message).toBe('boom')
 

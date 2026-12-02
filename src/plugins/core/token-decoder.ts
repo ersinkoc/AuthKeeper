@@ -91,7 +91,7 @@ export class TokenDecoderPlugin implements Plugin {
    */
   private getClaimFromToken<K extends keyof TokenPayload>(
     key: K,
-    token?: string
+    token?: string,
   ): TokenPayload[K] | undefined {
     const jwt = token || this.kernel.getAccessToken()
     if (!jwt) {
@@ -106,7 +106,7 @@ export class TokenDecoderPlugin implements Plugin {
    */
   private getClaimsFromToken<K extends keyof TokenPayload>(
     keys: K[],
-    token?: string
+    token?: string,
   ): Pick<TokenPayload, K> {
     const jwt = token || this.kernel.getAccessToken()
     if (!jwt) {

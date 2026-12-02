@@ -70,7 +70,11 @@ describe('regressions 1.3.2', () => {
         return { accessToken: 'fresh', refreshToken: 'r2', expiresIn: 3600 }
       })
       const auth = await createAuthKeeper({
-        storage: storageWith({ accessToken: 'old', refreshToken: 'r', expiresAt: Date.now() - 1000 }),
+        storage: storageWith({
+          accessToken: 'old',
+          refreshToken: 'r',
+          expiresAt: Date.now() - 1000,
+        }),
         refreshToken,
       })
 
@@ -106,7 +110,11 @@ describe('regressions 1.3.2', () => {
       vi.useFakeTimers()
       const onError = vi.fn()
       const auth = await createAuthKeeper({
-        storage: storageWith({ accessToken: 'old', refreshToken: 'r', expiresAt: Date.now() - 1000 }),
+        storage: storageWith({
+          accessToken: 'old',
+          refreshToken: 'r',
+          expiresAt: Date.now() - 1000,
+        }),
         refreshToken: () => Promise.reject(new Error('down')),
         onError,
       })

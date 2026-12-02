@@ -107,7 +107,11 @@ export class FetchInterceptorPlugin implements Plugin {
       })
 
       // Handle 401: refresh the tokens and retry, up to maxRetries times
-      for (let attempt = 0; canRetry && response.status === 401 && attempt < maxRetries; attempt++) {
+      for (
+        let attempt = 0;
+        canRetry && response.status === 401 && attempt < maxRetries;
+        attempt++
+      ) {
         // Call onUnauthorized callback
         if (onUnauthorized) {
           onUnauthorized(response)

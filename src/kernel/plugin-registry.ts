@@ -29,13 +29,9 @@ export class PluginRegistry {
    */
   register(plugin: Plugin): void {
     if (this.plugins.has(plugin.name)) {
-      throw new AuthError(
-        'CONFIG_ERROR',
-        `Plugin "${plugin.name}" is already registered`,
-        {
-          context: { pluginName: plugin.name },
-        }
-      )
+      throw new AuthError('CONFIG_ERROR', `Plugin "${plugin.name}" is already registered`, {
+        context: { pluginName: plugin.name },
+      })
     }
 
     const instance: PluginInstance = {

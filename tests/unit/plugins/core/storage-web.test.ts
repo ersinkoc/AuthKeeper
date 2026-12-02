@@ -71,7 +71,9 @@ describe('token persistence', () => {
       a.setTokens({ accessToken: 'tok', refreshToken: 'r', expiresIn: 120 })
       a.destroy()
 
-      const refreshFn = vi.fn().mockResolvedValue({ accessToken: 'new', refreshToken: 'r2', expiresIn: 3600 })
+      const refreshFn = vi
+        .fn()
+        .mockResolvedValue({ accessToken: 'new', refreshToken: 'r2', expiresIn: 3600 })
       const b = await createAuthKeeper({ refreshToken: refreshFn, storage })
       await vi.advanceTimersByTimeAsync(60_000)
       expect(refreshFn).toHaveBeenCalledWith('r')
@@ -248,7 +250,10 @@ describe('WebStorageAdapter', () => {
 
 describe('CookieStorageAdapter', () => {
   it('stores, reads and removes cookies', () => {
-    const adapter = new CookieStorageAdapter({ prefix: 't_', attributes: { secure: false, sameSite: 'lax' } })
+    const adapter = new CookieStorageAdapter({
+      prefix: 't_',
+      attributes: { secure: false, sameSite: 'lax' },
+    })
     adapter.set('k', 'v;1')
     expect(adapter.get('k')).toBe('v;1')
     adapter.clear()

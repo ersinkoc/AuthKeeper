@@ -11,7 +11,11 @@ import { Storage } from 'happy-dom'
 // versions give each test file fresh in-memory ones (as a browser would have).
 for (const name of ['localStorage', 'sessionStorage'] as const) {
   if ((globalThis as Record<string, unknown>)[name] === undefined) {
-    Object.defineProperty(globalThis, name, { value: new Storage(), configurable: true, writable: true })
+    Object.defineProperty(globalThis, name, {
+      value: new Storage(),
+      configurable: true,
+      writable: true,
+    })
   }
 }
 

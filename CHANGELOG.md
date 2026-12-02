@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `syncTabs: true` (until now reserved and a no-op): the open tabs of an app share one session. A login (`setTokens()`) or refresh in one tab is adopted by the others, which update their in-memory session and auto-refresh schedule and emit the same `login` / `refresh` event marked `remote: true` (with `sourceTabId`), followed by a `tab-sync` event. Only one tab refreshes at a time (Web Locks, or a lease in localStorage where `navigator.locks` is missing), and a tab whose refresh waited for another tab's uses that result: with rotating refresh tokens a second tab no longer fails with `REFRESH_FAILED`. Messages go over a BroadcastChannel named after the storage prefix and key, or over `storage` events on localStorage where there is no BroadcastChannel; a tab ignores its own, repeated and outdated messages. Sync needs storage the tabs share in a browser (`'localStorage'`; `'cookie'` or a custom adapter where BroadcastChannel exists) and is a no-op with `'memory'` / `'sessionStorage'` and during SSR. `getOptions().syncTabs` reports whether it is active, `configure({ syncTabs })` turns it on or off, and `destroy()` closes the channel, removes the listener and releases the lock.
+- `logout({ allTabs: true })` (until now reserved): with `syncTabs`, signs out every tab; the others emit `logout` with `reason: 'tab-sync'` and `remote: true`. Plain `logout()` still signs out this tab only.
+- Additive API for it: `remote` / `sourceTabId` on `LoginEvent`, `RefreshEvent` and `LogoutEvent`; optional `TokenStoreAPI.replace()`, `readPersisted()` and `getStorage()`, and `RefreshEngineAPI.setCoordinator()` (type `RefreshCoordinator`); `WebStorageAdapter.storage` / `prefix` and `CookieStorageAdapter.prefix` are public read-only properties.
+- Browser tests for it (`tests/browser/sync.browser.ts`): two and three real tabs over BroadcastChannel + Web Locks and over the storage-event + lease fallback (login, refresh and `allTabs` logout propagation, one refresh request for concurrent and for simultaneously scheduled refreshes against the local auth server's rotating refresh tokens, nothing left in localStorage), and `destroy()` closing the channel and releasing a held lock or lease.
+
 ## [1.5.1] - 2026-12-02
 
 ### Fixed

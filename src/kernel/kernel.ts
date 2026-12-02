@@ -7,6 +7,7 @@
 
 import { EventBus } from './event-bus'
 import { PluginRegistry } from './plugin-registry'
+import { TabSync, describeSyncScope, type SyncMessage } from './tab-sync'
 import {
   AuthError,
   type AuthKeeper,
@@ -22,13 +23,44 @@ import {
   type EventHandler,
   type Unsubscribe,
   type AuthEvent,
+  type StoredTokens,
 } from '../types'
 import type {
   TokenStoreAPI,
   TokenDecoderAPI,
   RefreshEngineAPI,
+  RefreshCoordinator,
   FetchInterceptorAPI,
 } from '../plugins/core'
+
+/**
+ * How long a refresh waits for the session another tab has just stored
+ * (its message is on the way) before refreshing itself
+ */
+export const REMOTE_SESSION_WAIT = 1000
+
+/** Refresh tokens remembered as replaced by another tab */
+const MAX_REPLACED = 16
+
+/** A token store with what tab sync needs (the core token-store plugin has it) */
+type SyncableTokenStore = TokenStoreAPI &
+  Required<Pick<TokenStoreAPI, 'replace' | 'readPersisted' | 'getStorage'>>
+
+function isSyncableStore(store: TokenStoreAPI | undefined): store is SyncableTokenStore {
+  return (
+    typeof store?.replace === 'function' &&
+    typeof store.readPersisted === 'function' &&
+    typeof store.getStorage === 'function'
+  )
+}
+
+/** A TokenSet describing stored tokens */
+function toTokenSet(tokens: StoredTokens): TokenSet {
+  const set: TokenSet = { accessToken: tokens.accessToken, tokenType: tokens.tokenType }
+  if (tokens.refreshToken !== null) set.refreshToken = tokens.refreshToken
+  if (tokens.expiresAt !== null) set.expiresAt = tokens.expiresAt / 1000
+  return set
+}
 
 /**
  * AuthKeeperKernel - Main kernel implementation
@@ -38,6 +70,12 @@ export class AuthKeeperKernel implements AuthKeeper {
   private eventBus: EventBus
   private options: KernelOptions
   private initialized: boolean = false
+  /** Cross-tab sync, while `syncTabs` is on and the storage is shared */
+  private tabSync: TabSync | null = null
+  /** Refresh tokens another tab replaced (refreshed or signed out) */
+  private replacedRemotely = new Set<string>()
+  /** Waiting for the next change adopted from another tab */
+  private remoteWaiters = new Set<() => void>()
 
   constructor(options: KernelOptions) {
     this.options = {
@@ -78,6 +116,7 @@ export class AuthKeeperKernel implements AuthKeeper {
     }
 
     this.initialized = true
+    this.updateTabSync()
   }
 
   /**
@@ -86,6 +125,9 @@ export class AuthKeeperKernel implements AuthKeeper {
   destroy(): void {
     // Cancel any scheduled refreshes
     this.cancelScheduledRefresh()
+
+    // Close the channel to the other tabs and give up / release the refresh lock
+    this.stopTabSync()
 
     // Clear event handlers
     this.eventBus.clear()
@@ -121,13 +163,19 @@ export class AuthKeeperKernel implements AuthKeeper {
     // Emit login event - but not when the refresh engine is storing the
     // result of a token refresh (that is reported as a 'refresh' event)
     const refreshEngine = this.pluginRegistry.getApi<RefreshEngineAPI>('refresh-engine')
-    if (refreshEngine?.isApplyingRefresh?.() !== true) {
+    const isRefresh = refreshEngine?.isApplyingRefresh?.() === true
+    if (!isRefresh) {
+      // A new session: refreshes of the previous one are not continued
+      this.replacedRemotely.clear()
       this.emit({
         type: 'login',
         tokens,
         timestamp: Date.now(),
       })
     }
+
+    // Tell the other tabs
+    this.tabSync?.publish(isRefresh ? 'refresh' : 'login', tokenStore.get())
 
     // Schedule auto-refresh if enabled
     if (this.options.autoRefresh && !this.isExpired()) {
@@ -175,6 +223,10 @@ export class AuthKeeperKernel implements AuthKeeper {
     if (tokenStore) {
       tokenStore.clear()
     }
+
+    // A local change: messages about older sessions are ignored from now on
+    this.replacedRemotely.clear()
+    this.tabSync?.touch()
   }
 
   // ============================================================================
@@ -330,7 +382,8 @@ export class AuthKeeperKernel implements AuthKeeper {
   /**
    * Logout user
    *
-   * Clears tokens and emits logout event.
+   * Clears tokens and emits logout event. Only this tab is signed out unless
+   * `allTabs` is set (and `syncTabs` is active).
    */
   logout(options: LogoutOptions = {}): void {
     // Cancel scheduled refresh
@@ -338,6 +391,10 @@ export class AuthKeeperKernel implements AuthKeeper {
 
     // Clear tokens
     this.clearTokens()
+
+    if (options.allTabs) {
+      this.tabSync?.publish('logout', null)
+    }
 
     // Emit logout event
     this.emit({
@@ -479,6 +536,10 @@ export class AuthKeeperKernel implements AuthKeeper {
       ...options,
     }
 
+    if (options.syncTabs !== undefined) {
+      this.updateTabSync()
+    }
+
     // Update refresh engine threshold if changed
     if (options.refreshThreshold !== undefined) {
       const refreshEngine = this.pluginRegistry.getApi<RefreshEngineAPI>('refresh-engine')
@@ -492,7 +553,164 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Get current configuration
    */
   getOptions(): KernelOptions {
-    // Multi-tab sync is not implemented: report the effective value
-    return { ...this.options, syncTabs: false }
+    // syncTabs: whether sync is active (false where the storage is not
+    // shared between tabs or outside browsers)
+    return { ...this.options, syncTabs: this.tabSync !== null }
+  }
+
+  // ============================================================================
+  // Tab Sync
+  // ============================================================================
+
+  /** Start or stop cross-tab sync to match `syncTabs` */
+  private updateTabSync(): void {
+    if (!this.initialized || this.options.syncTabs !== true) {
+      this.stopTabSync()
+      return
+    }
+    if (this.tabSync) return
+
+    const store = this.pluginRegistry.getApi<TokenStoreAPI>('token-store')
+    if (!isSyncableStore(store)) return
+    const scope = describeSyncScope(store.getStorage())
+    if (!scope) return
+
+    const sync = TabSync.open({
+      ...scope,
+      onMessage: (message) => this.applyRemote(store, message),
+    })
+    if (!sync) return
+    this.tabSync = sync
+
+    const coordinator: RefreshCoordinator = {
+      exclusive: (task) => sync.exclusive(task),
+      beforeRefresh: (refreshToken) => this.awaitNewerSession(store, refreshToken),
+      replacement: (refreshToken) => this.replacementFor(store, refreshToken),
+    }
+    this.pluginRegistry.getApi<RefreshEngineAPI>('refresh-engine')?.setCoordinator?.(coordinator)
+  }
+
+  private stopTabSync(): void {
+    if (!this.tabSync) return
+    this.tabSync.close()
+    this.tabSync = null
+    this.pluginRegistry.getApi<RefreshEngineAPI>('refresh-engine')?.setCoordinator?.(null)
+    this.replacedRemotely.clear()
+    this.remoteWaiters.forEach((wake) => wake())
+  }
+
+  /**
+   * Adopt a change made in another tab: update the in-memory session (the
+   * other tab has already written the storage) and emit the same event as
+   * there, marked `remote`, followed by a 'tab-sync' event
+   */
+  private applyRemote(tokenStore: SyncableTokenStore, message: SyncMessage): void {
+    const current = tokenStore.get()
+    const timestamp = Date.now()
+    const remote = { remote: true, sourceTabId: message.source }
+
+    if (message.tokens === null) {
+      // logout({ allTabs: true }) in another tab
+      if (!current) return
+      this.noteReplaced(current.refreshToken)
+      this.cancelScheduledRefresh()
+      tokenStore.replace(null)
+      this.emit({ type: 'logout', reason: 'tab-sync', timestamp, ...remote })
+    } else {
+      const tokens = message.tokens
+      // A refresh of a session this tab has signed out of stays out
+      if (message.action === 'refresh' && !current) return
+      if (
+        current &&
+        current.accessToken === tokens.accessToken &&
+        current.refreshToken === tokens.refreshToken
+      ) {
+        return
+      }
+
+      const previousExpiresAt = this.getExpiresAt()
+      this.noteReplaced(current?.refreshToken ?? null)
+      tokenStore.replace(tokens)
+      const tokenSet = toTokenSet(tokens)
+      if (message.action === 'refresh') {
+        this.emit({
+          type: 'refresh',
+          tokens: tokenSet,
+          previousExpiresAt,
+          newExpiresAt: this.getExpiresAt(),
+          timestamp,
+          ...remote,
+        })
+      } else {
+        this.emit({ type: 'login', tokens: tokenSet, timestamp, ...remote })
+      }
+
+      // Reschedule auto-refresh for the new expiry
+      this.cancelScheduledRefresh()
+      if (!this.isExpired()) {
+        this.scheduleRefresh()
+      }
+    }
+
+    this.emit({
+      type: 'tab-sync',
+      action: message.action,
+      sourceTabId: message.source,
+      timestamp,
+    })
+    this.remoteWaiters.forEach((wake) => wake())
+  }
+
+  private noteReplaced(refreshToken: string | null): void {
+    if (refreshToken === null) return
+    this.replacedRemotely.delete(refreshToken)
+    this.replacedRemotely.add(refreshToken)
+    if (this.replacedRemotely.size > MAX_REPLACED) {
+      const oldest = this.replacedRemotely.values().next().value as string
+      this.replacedRemotely.delete(oldest)
+    }
+  }
+
+  /** The session another tab replaced `refreshToken` with (null if none) */
+  private replacementFor(tokenStore: SyncableTokenStore, refreshToken: string): TokenSet | null {
+    if (!this.replacedRemotely.has(refreshToken)) return null
+    const current = tokenStore.get()
+    return current ? toTokenSet(current) : null
+  }
+
+  /**
+   * Before refreshing with `refreshToken` (refresh lock held): if the storage
+   * already holds a newer session from another tab, its message is on the
+   * way - wait for it (up to REMOTE_SESSION_WAIT) instead of refreshing with a
+   * refresh token that may have been rotated out.
+   */
+  private async awaitNewerSession(
+    tokenStore: SyncableTokenStore,
+    refreshToken: string,
+  ): Promise<TokenSet | null> {
+    const persisted = tokenStore.readPersisted()
+    // (the session is there: the refresh engine checked that it still holds `refreshToken`)
+    const current = tokenStore.get()!
+    if (
+      persisted !== null &&
+      persisted.refreshToken !== refreshToken &&
+      persisted.setAt > current.setAt
+    ) {
+      await this.waitForRemote(REMOTE_SESSION_WAIT)
+    }
+    return this.replacementFor(tokenStore, refreshToken)
+  }
+
+  /** Resolves on the next change adopted from another tab, after `ms`, or when sync stops */
+  private waitForRemote(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const wake = (): void => {
+        clearTimeout(timer)
+        this.remoteWaiters.delete(wake)
+        resolve()
+      }
+      const timer = setTimeout(wake, ms)
+      this.remoteWaiters.add(wake)
+    })
   }
 }

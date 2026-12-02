@@ -4,6 +4,7 @@
 
 import { vi } from 'vitest'
 import { TokenStorePlugin, createTokenStorePlugin } from '../../../../src/plugins/core/token-store'
+import { createMemoryStorage } from '../../../../src/plugins/core/storage-memory'
 import type { AuthKeeper, TokenSet } from '../../../../src/types'
 
 describe('TokenStorePlugin', () => {
@@ -459,6 +460,55 @@ describe('TokenStorePlugin', () => {
         api.set({ accessToken: 'test' })
         api.clear()
       }).not.toThrow()
+    })
+  })
+
+  describe('tab sync hooks (replace / readPersisted / getStorage)', () => {
+    const stored = {
+      accessToken: 'remote',
+      refreshToken: 'remote-refresh',
+      tokenType: 'Bearer',
+      expiresAt: 4_000_000_000_000,
+      setAt: 1,
+      refreshCount: 3,
+    }
+
+    it('replace() swaps the in-memory tokens without writing the storage or calling callbacks', () => {
+      const storage = createMemoryStorage()
+      const set = vi.spyOn(storage, 'set')
+      const remove = vi.spyOn(storage, 'remove')
+      const onSet = vi.fn()
+      const onClear = vi.fn()
+      const store = new TokenStorePlugin({ storage, onSet, onClear }).install(mockKernel)
+      store.replace!(stored)
+      expect(store.get()).toEqual(stored)
+      expect(store.get()).not.toBe(stored)
+      store.replace!(null)
+      expect(store.get()).toBeNull()
+      expect(set).not.toHaveBeenCalled()
+      expect(remove).not.toHaveBeenCalled()
+      expect(onSet).not.toHaveBeenCalled()
+      expect(onClear).not.toHaveBeenCalled()
+    })
+
+    it('readPersisted() returns well-formed stored tokens only', () => {
+      const storage = createMemoryStorage()
+      const store = new TokenStorePlugin({ storage }).install(mockKernel)
+      expect(store.readPersisted!()).toBeNull()
+      storage.set('tokens', JSON.stringify(stored))
+      expect(store.readPersisted!()).toEqual(stored)
+      storage.set('tokens', '{corrupt')
+      expect(store.readPersisted!()).toBeNull()
+      storage.set('tokens', JSON.stringify({ accessToken: 'x' }))
+      expect(store.readPersisted!()).toBeNull()
+      expect(api.readPersisted()).toBeNull() // no storage
+    })
+
+    it('getStorage() reports the adapter and key (null without storage)', () => {
+      const storage = createMemoryStorage()
+      const store = new TokenStorePlugin({ storage, storageKey: 'session' }).install(mockKernel)
+      expect(store.getStorage!()).toEqual({ adapter: storage, key: 'session' })
+      expect(api.getStorage()).toBeNull()
     })
   })
 

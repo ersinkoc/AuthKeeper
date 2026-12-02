@@ -85,4 +85,18 @@ describe('README examples', () => {
     auth.logout()
     auth.destroy()
   })
+
+  it('Cross-tab sync', async () => {
+    const synced = await createAuthKeeper({
+      refreshToken: async () => ({ accessToken: 'x' }),
+      storage: 'localStorage',
+      syncTabs: true,
+    })
+    synced.on('login', (event) => {
+      if (event.remote) void event.sourceTabId
+    })
+    synced.logout()
+    synced.logout({ allTabs: true })
+    synced.destroy()
+  })
 })

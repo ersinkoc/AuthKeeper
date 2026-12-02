@@ -197,7 +197,7 @@ describe('regressions 1.2.1', () => {
   })
 
   describe('getOptions()', () => {
-    it('reports syncTabs: false (multi-tab sync is not implemented)', async () => {
+    it('reports syncTabs: false while sync is inactive (memory storage is not shared by tabs)', async () => {
       const auth = await createAuthKeeper({ refreshToken: async () => ({ accessToken: 'x' }) })
       expect(auth.getOptions().syncTabs).toBe(false)
       auth.configure({ syncTabs: true })

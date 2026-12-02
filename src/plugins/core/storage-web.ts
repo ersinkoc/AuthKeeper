@@ -26,10 +26,12 @@ export interface WebStorageOptions {
  * StorageAdapter backed by a Web Storage object (localStorage / sessionStorage)
  */
 export class WebStorageAdapter implements StorageAdapter {
-  private prefix: string
+  /** Prefix of the keys in `storage` */
+  readonly prefix: string
 
   constructor(
-    private storage: Storage,
+    /** The Web Storage object (localStorage / sessionStorage) */
+    readonly storage: Storage,
     options: WebStorageOptions = {},
   ) {
     this.prefix = options.prefix ?? 'authkeeper:'
@@ -76,7 +78,8 @@ export interface CookieStorageOptions {
  * StorageAdapter backed by document.cookie
  */
 export class CookieStorageAdapter implements StorageAdapter {
-  private prefix: string
+  /** Prefix of the cookie names */
+  readonly prefix: string
   private attributes: Omit<CookieAttributes, 'httpOnly'>
   private keys = new Set<string>()
 

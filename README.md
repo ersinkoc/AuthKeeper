@@ -261,7 +261,63 @@ auth.logout()
 
 // Logout with redirect
 auth.logout({ redirect: '/login' })
+
+// Sign out every tab of the app (needs `syncTabs`, see below)
+auth.logout({ allTabs: true })
 ```
+
+`logout()` signs out this tab only: it clears the in-memory session and
+removes the persisted one, but other open tabs keep their session until they
+reload (or until `logout({ allTabs: true })` with `syncTabs`).
+
+### Cross-Tab Sync
+
+With `syncTabs: true` the open tabs of an app share one session:
+
+```typescript
+const auth = await createAuthKeeper({
+  refreshToken: refreshFn,
+  storage: 'localStorage', // storage the tabs share
+  syncTabs: true,
+})
+
+auth.on('login', (event) => {
+  if (event.remote) console.log('Signed in in another tab:', event.sourceTabId)
+})
+
+auth.logout() // this tab only
+auth.logout({ allTabs: true }) // every tab
+```
+
+- A login (`setTokens()`) or refresh in one tab is adopted by the others: they
+  update their in-memory session and auto-refresh schedule, and emit the same
+  `login` / `refresh` event with `remote: true` and `sourceTabId`, followed by
+  a `tab-sync` event. A tab that signed out with a plain `logout()` ignores
+  refreshes of its old session, but adopts a new login.
+- Only one tab refreshes at a time (a Web Lock, or a lease in localStorage
+  where `navigator.locks` is missing). A tab whose refresh waited for another
+  tab's refresh uses that result instead of refreshing again with a refresh
+  token the other tab has just rotated out (which the server would reject).
+- `logout({ allTabs: true })` signs out every tab; the others emit `logout`
+  with `reason: 'tab-sync'` and `remote: true`. Plain `logout()` stays local.
+- Messages go over a `BroadcastChannel` named after the storage
+  (`authkeeper-sync:` + key prefix + key), so apps with different storage
+  prefixes keep apart. Without BroadcastChannel, `storage` events on
+  localStorage carry them (only with `storage: 'localStorage'`; the message is
+  removed right away). Each message carries the sending tab's id, a sequence
+  number and the session's generation: a tab ignores its own, repeated and
+  outdated messages.
+- Sync needs storage the tabs share, in a browser: `'localStorage'`, or
+  `'cookie'` / a custom adapter where BroadcastChannel exists (a custom
+  adapter's channel is named after its key only). With `'memory'` or
+  `'sessionStorage'`, where storage falls back to memory, and during SSR it is
+  a no-op. `getOptions().syncTabs` reports whether sync is active;
+  `configure({ syncTabs })` turns it on or off.
+- `destroy()` closes the channel, removes the listener and gives up or
+  releases the refresh lock.
+
+> Messages carry the session (tokens) to the other tabs of the same origin,
+> which can read the shared storage anyway.
 
 ## 🧩 Framework Adapters
 
@@ -533,7 +589,7 @@ interface KernelOptions {
   storage?: StorageType | StorageAdapter // Default: 'memory'
   plugins?: Plugin[]
   onError?: (error: AuthError) => void
-  syncTabs?: boolean // Reserved: multi-tab sync is not implemented yet (getOptions() reports false)
+  syncTabs?: boolean // Default: false. Share the session between tabs (see Cross-Tab Sync)
 }
 ```
 
@@ -545,7 +601,8 @@ src/
 ├── kernel/
 │   ├── kernel.ts          # Main kernel
 │   ├── event-bus.ts       # Event system
-│   └── plugin-registry.ts # Plugin management
+│   ├── plugin-registry.ts # Plugin management
+│   └── tab-sync.ts        # Cross-tab messaging and refresh lock
 ├── plugins/core/
 │   ├── token-store.ts     # Token state management
 │   ├── token-decoder.ts   # JWT decoding

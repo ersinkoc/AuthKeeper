@@ -14,6 +14,7 @@ import {
   type StorageAdapter,
 } from '../../types'
 import { getTokenExpiry, isValidJwtFormat } from '../../utils/jwt'
+import { isStoredTokens } from './stored-tokens'
 
 /**
  * Token Store API
@@ -30,6 +31,15 @@ export interface TokenStoreAPI {
   isExpired(): boolean
   getSetAt(): Date | null
   getRefreshCount(): number
+  /**
+   * Replace the in-memory tokens with a session another tab stored (null:
+   * signed out) without writing the storage or calling onSet / onClear
+   */
+  replace?(tokens: StoredTokens | null): void
+  /** The tokens currently in the storage (null if none, unreadable or malformed) */
+  readPersisted?(): StoredTokens | null
+  /** The storage adapter and key tokens are persisted under (null: memory only) */
+  getStorage?(): { adapter: StorageAdapter; key: string } | null
 }
 
 /**
@@ -95,6 +105,12 @@ export class TokenStorePlugin implements Plugin {
         return new Date(this.tokens.setAt)
       },
       getRefreshCount: () => this.tokens?.refreshCount || 0,
+      replace: (tokens: StoredTokens | null) => {
+        this.tokens = tokens === null ? null : { ...tokens }
+      },
+      readPersisted: () => this.readPersisted(),
+      getStorage: () =>
+        this.options.storage ? { adapter: this.options.storage, key: this.storageKey } : null,
     }
   }
 
@@ -199,6 +215,16 @@ export class TokenStorePlugin implements Plugin {
     }
   }
 
+  /** The tokens in the storage adapter, if readable and well-formed */
+  private readPersisted(): StoredTokens | null {
+    try {
+      const parsed: unknown = JSON.parse(this.options.storage?.get(this.storageKey) ?? 'null')
+      return isStoredTokens(parsed) ? parsed : null
+    } catch {
+      return null
+    }
+  }
+
   /**
    * Load tokens from the storage adapter. Corrupt or malformed entries are
    * removed rather than trusted.
@@ -246,20 +272,6 @@ export class TokenStorePlugin implements Plugin {
       this.kernel.emit({ type: 'error', error, context: 'storage', timestamp: Date.now() })
     }
   }
-}
-
-function isStoredTokens(value: unknown): value is StoredTokens {
-  if (value === null || typeof value !== 'object') return false
-  const v = value as Record<string, unknown>
-  return (
-    typeof v['accessToken'] === 'string' &&
-    v['accessToken'] !== '' &&
-    (v['refreshToken'] === null || typeof v['refreshToken'] === 'string') &&
-    typeof v['tokenType'] === 'string' &&
-    (v['expiresAt'] === null || isFiniteNumber(v['expiresAt'])) &&
-    isFiniteNumber(v['setAt']) &&
-    isFiniteNumber(v['refreshCount'])
-  )
 }
 
 function isFiniteNumber(value: unknown): value is number {

@@ -190,6 +190,10 @@ export interface LoginEvent {
   type: 'login'
   tokens: TokenSet
   timestamp: number
+  /** True when the change was made in another tab (`syncTabs`) */
+  remote?: boolean
+  /** Id of the tab (AuthKeeper instance) the change came from, for remote changes */
+  sourceTabId?: string
 }
 
 /**
@@ -197,8 +201,13 @@ export interface LoginEvent {
  */
 export interface LogoutEvent {
   type: 'logout'
+  /** 'tab-sync': another tab called `logout({ allTabs: true })` */
   reason: 'manual' | 'expired' | 'error' | 'tab-sync'
   timestamp: number
+  /** True when the change was made in another tab (`syncTabs`) */
+  remote?: boolean
+  /** Id of the tab (AuthKeeper instance) the change came from, for remote changes */
+  sourceTabId?: string
 }
 
 /**
@@ -210,6 +219,10 @@ export interface RefreshEvent {
   previousExpiresAt: Date | null
   newExpiresAt: Date | null
   timestamp: number
+  /** True when the change was made in another tab (`syncTabs`) */
+  remote?: boolean
+  /** Id of the tab (AuthKeeper instance) the change came from, for remote changes */
+  sourceTabId?: string
 }
 
 /**
@@ -243,7 +256,8 @@ export interface StorageChangeEvent {
 }
 
 /**
- * Tab sync event - fired when syncing across tabs
+ * Tab sync event - fired when this tab adopted a change made in another tab
+ * (`syncTabs`), after the 'login' / 'refresh' / 'logout' event it caused
  */
 export interface TabSyncEvent {
   type: 'tab-sync'
@@ -382,8 +396,12 @@ export interface KernelOptions {
   /** Seconds before expiry to refresh (default: 60) */
   refreshThreshold?: number
   /**
-   * Reserved for multi-tab sync; not implemented yet (currently a no-op).
-   * `getOptions().syncTabs` always reports `false`.
+   * Keep the tabs of this app in sync (default: false): logins and refreshes
+   * made in one tab are adopted by the others, only one tab refreshes at a
+   * time, and `logout({ allTabs: true })` signs every tab out. Needs storage
+   * the tabs share ('localStorage', 'cookie' or a custom adapter) in a
+   * browser; a no-op with 'memory' / 'sessionStorage' and outside browsers.
+   * `getOptions().syncTabs` reports whether sync is active.
    */
   syncTabs?: boolean
   /** Error handler */
@@ -396,7 +414,11 @@ export interface KernelOptions {
  * Logout options
  */
 export interface LogoutOptions {
-  /** Reserved for multi-tab logout; not implemented yet (currently a no-op) */
+  /**
+   * Also sign out the other tabs of this app (needs `syncTabs`; without it,
+   * or where sync is unavailable, only this tab is signed out). Default:
+   * false, i.e. only this tab is signed out.
+   */
   allTabs?: boolean
   /** Redirect URL after logout */
   redirect?: string

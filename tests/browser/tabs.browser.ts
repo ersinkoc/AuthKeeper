@@ -1,9 +1,8 @@
 /**
  * Two real tabs of one browser profile (Chromium pages of the same context):
  * what they share through Web Storage, the `storage` events the browser sends
- * between them, and what each tab does on its own. Multi-tab sync (`syncTabs`,
- * `logout({ allTabs })`, BroadcastChannel) is documented as not implemented,
- * so these tests pin down the behaviour without it.
+ * between them, and what each tab does on its own. These tests pin down the
+ * default behaviour, without `syncTabs` (see sync.browser.ts for it).
  * Run with `npm run test:browser`.
  */
 import { afterEach, describe, expect, test } from 'vitest'
@@ -78,7 +77,7 @@ describe('two tabs with localStorage', () => {
     })
   })
 
-  test('the other tab gets storage events, but stays signed in until it reloads (no tab sync)', async () => {
+  test('the other tab gets storage events, but stays signed in until it reloads (without syncTabs)', async () => {
     const key = uniqueKey('logout')
     const auth = await create({ storage: 'localStorage', refreshToken: refresher(key) })
     auth.setTokens(await login(key))
@@ -114,7 +113,7 @@ describe('two tabs with localStorage', () => {
     expect((await tabState(tab)).authenticated).toBe(false)
   })
 
-  test('each tab refreshes on its own: with rotating refresh tokens the second refresh is rejected', async () => {
+  test('without syncTabs each tab refreshes on its own: with rotating refresh tokens the second refresh is rejected', async () => {
     const key = uniqueKey('rotate')
     const auth = await create({
       storage: 'localStorage',

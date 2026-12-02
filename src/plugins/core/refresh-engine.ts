@@ -28,6 +28,23 @@ const MAX_TIMEOUT_DELAY = 2_147_483_647
 class SupersededRefreshError extends Error {}
 
 /**
+ * Coordinates the refreshes of the tabs of one app (`syncTabs`); set by the
+ * kernel while tab sync is active
+ */
+export interface RefreshCoordinator {
+  /** Runs `task` while holding the cross-tab refresh lock */
+  exclusive<T>(task: () => Promise<T>): Promise<T>
+  /**
+   * Called with the lock held, before refreshing with `refreshToken`: when
+   * another tab has just stored a newer session, waits for it to arrive and
+   * resolves with it (null: refresh)
+   */
+  beforeRefresh(refreshToken: string): Promise<TokenSet | null>
+  /** The session another tab replaced `refreshToken` with (null if it was not replaced by another tab) */
+  replacement(refreshToken: string): TokenSet | null
+}
+
+/**
  * Refresh Engine API
  */
 export interface RefreshEngineAPI {
@@ -40,6 +57,8 @@ export interface RefreshEngineAPI {
   getNextRefreshAt(): Date | null
   setRefreshFn(fn: RefreshTokenFn): void
   setThreshold(seconds: number): void
+  /** Coordinate refreshes with other tabs (null: refresh on its own) */
+  setCoordinator?(coordinator: RefreshCoordinator | null): void
 }
 
 /**
@@ -74,6 +93,7 @@ export class RefreshEnginePlugin implements Plugin {
   private backoffs = new Set<{ timer: ReturnType<typeof setTimeout>; resolve: () => void }>()
   private uninstalled = false
   private scheduledRefreshTimeout: ReturnType<typeof setTimeout> | null = null
+  private coordinator: RefreshCoordinator | null = null
   private threshold: number
   private maxRetries: number
   private retryDelay: number
@@ -105,6 +125,9 @@ export class RefreshEnginePlugin implements Plugin {
       setThreshold: (seconds: number) => {
         this.threshold = seconds
       },
+      setCoordinator: (coordinator: RefreshCoordinator | null) => {
+        this.coordinator = coordinator
+      },
     }
   }
 
@@ -126,7 +149,11 @@ export class RefreshEnginePlugin implements Plugin {
     this.endBackoffs()
 
     this.isRefreshingFlag = true
-    const promise = this.executeRefresh()
+    const coordinator = this.coordinator
+    const promise =
+      coordinator && refreshToken
+        ? this.coordinatedRefresh(coordinator, refreshToken)
+        : this.executeRefresh()
     this.refreshPromise = promise
     this.refreshPromiseToken = refreshToken
 
@@ -141,6 +168,30 @@ export class RefreshEnginePlugin implements Plugin {
         this.refreshPromiseToken = null
       }
     }
+  }
+
+  /**
+   * Refresh while holding the cross-tab lock. Another tab may have refreshed
+   * this session meanwhile: its result is used instead of refreshing again
+   * (with rotating refresh tokens a second refresh would be rejected).
+   */
+  private coordinatedRefresh(
+    coordinator: RefreshCoordinator,
+    refreshToken: string,
+  ): Promise<TokenSet> {
+    return coordinator.exclusive(async () => {
+      if (this.kernel.getRefreshToken() === refreshToken) {
+        const adopted = await coordinator.beforeRefresh(refreshToken)
+        if (adopted) return adopted
+      }
+      // (a session changed while waiting for the lock is checked here)
+      return this.executeRefresh(0, refreshToken)
+    })
+  }
+
+  /** The session another tab replaced `refreshToken` with, if any */
+  private replacementFor(refreshToken: string): TokenSet | null {
+    return this.coordinator?.replacement(refreshToken) ?? null
   }
 
   /** Wait before a retry; endBackoffs() cuts the wait short */
@@ -173,8 +224,11 @@ export class RefreshEnginePlugin implements Plugin {
     const refreshToken = this.uninstalled ? null : this.kernel.getRefreshToken()
 
     // A retry whose session was cleared or replaced during the backoff
-    // (logout, clearTokens(), destroy(), new login) is abandoned silently
+    // (logout, clearTokens(), destroy(), new login) is abandoned silently -
+    // unless another tab refreshed it: then that is the result
     if (initialRefreshToken !== undefined && refreshToken !== initialRefreshToken) {
+      const replacement = this.replacementFor(initialRefreshToken)
+      if (replacement) return replacement
       throw supersededError()
     }
 
@@ -208,6 +262,8 @@ export class RefreshEnginePlugin implements Plugin {
       // (logout, or a login with different tokens). Applying the result now
       // would resurrect a logged-out session or overwrite the newer one.
       if (this.kernel.getRefreshToken() !== refreshToken) {
+        const replacement = this.replacementFor(refreshToken)
+        if (replacement) return replacement
         throw new SupersededRefreshError()
       }
 
@@ -247,6 +303,11 @@ export class RefreshEnginePlugin implements Plugin {
       if (error instanceof SupersededRefreshError) {
         throw supersededError()
       }
+
+      // Rejected because another tab rotated the refresh token meanwhile
+      // (its result arrived while this request was in flight): use its result
+      const replacement = this.replacementFor(refreshToken)
+      if (replacement) return replacement
 
       // Retry with exponential backoff
       if (retryCount < this.maxRetries) {
@@ -369,6 +430,7 @@ export class RefreshEnginePlugin implements Plugin {
    */
   uninstall(): void {
     this.cancelScheduledRefresh()
+    this.coordinator = null
     // In-flight retries give up instead of firing after destroy()
     this.uninstalled = true
     this.endBackoffs()

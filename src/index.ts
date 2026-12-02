@@ -70,6 +70,7 @@ export type {
   TokenDecoderAPI,
   RefreshEngineAPI,
   RefreshEngineOptions,
+  RefreshCoordinator,
   MemoryStorageOptions,
   WebStorageOptions,
   CookieStorageOptions,

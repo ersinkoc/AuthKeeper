@@ -7,7 +7,21 @@
 import type { StorageAdapter } from '../types'
 
 /**
+ * Whether `error` is the browser's "storage is full" error
+ * (`QuotaExceededError`; legacy code 22)
+ */
+function isQuotaExceeded(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const { name, code } = error as { name?: unknown; code?: unknown }
+  return name === 'QuotaExceededError' || code === 22
+}
+
+/**
  * Check if a storage API is available
+ *
+ * A storage that is full but holds data counts as available: reading and
+ * removing still work (a persisted session must be restored, and a logout
+ * must remove it). A storage that refuses even the first write is not.
  *
  * @param storage - Storage object to check (localStorage, sessionStorage, etc.)
  * @returns true if storage is available and working
@@ -22,8 +36,8 @@ export function isStorageAvailable(storage: Storage | undefined): boolean {
     storage.setItem(testKey, 'test')
     storage.removeItem(testKey)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    return isQuotaExceeded(error) && storage.length > 0
   }
 }
 

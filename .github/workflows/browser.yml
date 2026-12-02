@@ -1,0 +1,37 @@
+# Repo-owned: real-browser tests (tests/browser, vitest.config.browser.mts) for
+# what the happy-dom suite in `npm run check` cannot show: two real tabs
+# sharing Web Storage and its `storage` events, quota and cookie size limits,
+# the fetch interceptor against a local auth server, and the React (hydration
+# included), Vue and Svelte adapters in a real DOM. Not part of
+# `npm run check`, so the managed ci.yml does not run them.
+name: Browser tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser

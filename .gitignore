@@ -53,3 +53,7 @@ website/.cache/
 website/.temp/
 website/.vite/
 website/package-lock.json
+
+# Failure screenshots of the browser tests (npm run test:browser)
+tests/browser/__screenshots__/
+.vitest-attachments/

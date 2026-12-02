@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `storage: 'localStorage'` / `'sessionStorage'` fell back to in-memory storage when the storage was full at startup (the availability probe's test write failed with `QuotaExceededError`). The session persisted before was then not restored, and `logout()` did not remove it, so it came back on a later page load. A full storage that holds data is now used: reading and removing work, and failed writes are reported as `'error'` events with context `'storage'` as before.
+
+### Added
+
+- Real-browser test suite (`npm run test:browser`, `vitest.config.browser.mts`, `tests/browser`; Vitest browser mode with Playwright's Chromium): two real tabs of one browser profile (session restored from localStorage, the `storage` events between tabs, per-tab sessionStorage, and, as documented, no tab sync: each tab keeps its session and refreshes on its own), a full localStorage, blocked storage, real Secure/SameSite cookies and the cookie size limit, the fetch interceptor against a local auth server (401 -> refresh -> retry, one refresh for concurrent 401s, request bodies sent again, the wrapped global fetch), and the React (StrictMode, token expiry, `<RequireAuth>` hydrating server markup with `hydrateRoot` without showing protected content or a mismatch), Vue and Svelte adapters in a real DOM. It runs in the `Browser tests` workflow, not in `npm run check`; locally `PW_CHANNEL=chrome npm run test:browser` uses an installed Chrome.
+
 ## [1.5.0] - 2026-12-02
 
 ### Added

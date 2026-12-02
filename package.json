@@ -117,7 +117,8 @@
     "format": "prettier --write .",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage",
     "prepublishOnly": "npm run check && npm run build && npm run test:package",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:browser": "vitest run --config vitest.config.browser.mts"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
@@ -127,12 +128,14 @@
     "@types/node": "^20.10.6",
     "@types/react": "^18.2.46",
     "@vitejs/plugin-react": "^4.7.0",
+    "@vitest/browser-playwright": "^4.1.12",
     "@vitest/coverage-v8": "^4.1.12",
     "@vitest/ui": "^4.1.12",
     "@vue/test-utils": "^2.4.3",
     "eslint": "^10.0.0",
     "globals": "^17.0.0",
     "happy-dom": "^21.0.4",
+    "playwright": "^1.65.2",
     "prettier": "^3.1.1",
     "publint": "^0.3.25",
     "tsup": "^8.5.0",

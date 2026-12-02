@@ -62,6 +62,11 @@ export class RefreshEnginePlugin implements Plugin {
   private isRefreshingFlag = false
   private applyingRefresh = false
   private refreshPromise: Promise<TokenSet> | null = null
+  /** Refresh token of the session the in-flight refresh belongs to */
+  private refreshPromiseToken: string | null = null
+  /** Pending retry backoff waits (ended early on session change / uninstall) */
+  private backoffs = new Set<{ timer: ReturnType<typeof setTimeout>; resolve: () => void }>()
+  private uninstalled = false
   private scheduledRefreshTimeout: ReturnType<typeof setTimeout> | null = null
   private threshold: number
   private maxRetries: number
@@ -79,6 +84,7 @@ export class RefreshEnginePlugin implements Plugin {
 
   install(kernel: AuthKeeper): RefreshEngineAPI {
     this.kernel = kernel
+    this.uninstalled = false
 
     return {
       refresh: this.refresh.bind(this),
@@ -102,39 +108,73 @@ export class RefreshEnginePlugin implements Plugin {
    * Queues concurrent requests - only one refresh executes at a time.
    */
   private async refresh(): Promise<TokenSet> {
-    // If already refreshing, return the same promise
-    if (this.refreshPromise) {
+    const refreshToken = this.kernel.getRefreshToken()
+
+    // If already refreshing this session, return the same promise
+    if (this.refreshPromise && this.refreshPromiseToken === refreshToken) {
       return this.refreshPromise
     }
 
+    // A refresh of an earlier session (logout / new login since) must not be
+    // joined: let it give up now instead of after its retry backoff
+    this.endBackoffs()
+
     this.isRefreshingFlag = true
-    this.refreshPromise = this.executeRefresh()
+    const promise = this.executeRefresh()
+    this.refreshPromise = promise
+    this.refreshPromiseToken = refreshToken
 
     try {
-      const tokens = await this.refreshPromise
+      const tokens = await promise
       return tokens
     } finally {
-      this.isRefreshingFlag = false
-      this.refreshPromise = null
+      // An earlier session's refresh may settle after a newer one started
+      if (this.refreshPromise === promise) {
+        this.isRefreshingFlag = false
+        this.refreshPromise = null
+        this.refreshPromiseToken = null
+      }
     }
+  }
+
+  /** Wait before a retry; endBackoffs() cuts the wait short */
+  private waitBackoff(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const entry = {
+        timer: setTimeout(() => {
+          this.backoffs.delete(entry)
+          resolve()
+        }, ms),
+        resolve,
+      }
+      this.backoffs.add(entry)
+    })
+  }
+
+  private endBackoffs(): void {
+    this.backoffs.forEach((entry) => {
+      clearTimeout(entry.timer)
+      entry.resolve()
+    })
+    this.backoffs.clear()
   }
 
   /**
    * Execute token refresh with retry logic
    */
   private async executeRefresh(retryCount = 0, initialRefreshToken?: string): Promise<TokenSet> {
-    // Call onRefreshStart callback
-    if (this.options.onRefreshStart) {
-      this.options.onRefreshStart()
-    }
-
     // Get refresh token
-    const refreshToken = this.kernel.getRefreshToken()
+    const refreshToken = this.uninstalled ? null : this.kernel.getRefreshToken()
 
     // A retry whose session was cleared or replaced during the backoff
     // (logout, clearTokens(), destroy(), new login) is abandoned silently
     if (initialRefreshToken !== undefined && refreshToken !== initialRefreshToken) {
       throw supersededError()
+    }
+
+    // Call onRefreshStart callback
+    if (this.options.onRefreshStart) {
+      this.options.onRefreshStart()
     }
 
     if (!refreshToken) {
@@ -205,7 +245,7 @@ export class RefreshEnginePlugin implements Plugin {
       // Retry with exponential backoff
       if (retryCount < this.maxRetries) {
         const delay = this.retryDelay * Math.pow(2, retryCount)
-        await new Promise((resolve) => setTimeout(resolve, Math.min(delay, MAX_TIMEOUT_DELAY)))
+        await this.waitBackoff(Math.min(delay, MAX_TIMEOUT_DELAY))
         return this.executeRefresh(retryCount + 1, refreshToken)
       }
 
@@ -323,6 +363,9 @@ export class RefreshEnginePlugin implements Plugin {
    */
   uninstall(): void {
     this.cancelScheduledRefresh()
+    // In-flight retries give up instead of firing after destroy()
+    this.uninstalled = true
+    this.endBackoffs()
   }
 }
 

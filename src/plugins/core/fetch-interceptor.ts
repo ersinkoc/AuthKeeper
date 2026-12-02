@@ -93,11 +93,11 @@ export class FetchInterceptorPlugin implements Plugin {
 
       // Add auth header. Start from the Request's own headers so that passing
       // an explicit `headers` init does not drop them.
-      const accessToken = this.kernel.getAccessToken()
+      let sentToken = this.kernel.getAccessToken()
       const headers = new Headers(init?.headers ?? (isRequest ? input.headers : undefined))
 
-      if (accessToken) {
-        headers.set(headerName, headerPrefix + accessToken)
+      if (sentToken) {
+        headers.set(headerName, headerPrefix + sentToken)
       }
 
       // Make request
@@ -113,13 +113,18 @@ export class FetchInterceptorPlugin implements Plugin {
           onUnauthorized(response)
         }
 
-        try {
-          // Refresh token
-          await this.kernel.refresh()
-        } catch (error) {
-          // Refresh failed, return the 401 response
-          console.error('[AuthKeeper] Token refresh failed during 401 retry:', error)
-          break
+        // Tokens already replaced since this request was sent (another
+        // request's refresh finished first): retry with them, don't refresh again
+        const current = this.kernel.getAccessToken()
+        if (!current || current === sentToken) {
+          try {
+            // Refresh token
+            await this.kernel.refresh()
+          } catch (error) {
+            // Refresh failed, return the 401 response
+            console.error('[AuthKeeper] Token refresh failed during 401 retry:', error)
+            break
+          }
         }
 
         // Retry request with new token
@@ -127,6 +132,7 @@ export class FetchInterceptorPlugin implements Plugin {
         if (!newToken) {
           break
         }
+        sentToken = newToken
         headers.set(headerName, headerPrefix + newToken)
 
         response = await this.baseFetch(pristineRequest ? pristineRequest.clone() : input, {

@@ -145,6 +145,10 @@ const auth = await createAuthKeeper({
 ```
 
 - Persisted tokens are restored by `createAuthKeeper()` and auto-refresh resumes.
+  If the restored access token has already expired and a refresh token is
+  stored, a refresh starts in the background right away (unless
+  `autoRefresh: false`); `await auth.refresh()` waits for it, and a failure is
+  reported like any refresh failure (`error` event, `onError`).
 - `logout()` / `clearTokens()` remove them; `destroy()` does not.
 - Corrupt entries are discarded; storage failures are reported as `error`
   events with `context: 'storage'` instead of throwing.

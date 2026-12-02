@@ -73,6 +73,15 @@ export async function createAuthKeeper(options: KernelOptions): Promise<AuthKeep
   // Resume auto-refresh for tokens restored from storage
   if (kernel.getAccessToken() && !kernel.isExpired()) {
     kernel.scheduleRefresh()
+  } else if (
+    kernel.getAccessToken() &&
+    kernel.getRefreshToken() &&
+    kernel.getOptions().autoRefresh !== false
+  ) {
+    // Restored tokens already expired: refresh them in the background
+    // (`await auth.refresh()` joins this refresh). A failure is reported as
+    // an 'error' event / onError, like any refresh failure.
+    kernel.refresh().catch(() => {})
   }
 
   return kernel

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Events emitted just before `destroy()` (e.g. `logout()` then `destroy()`) were still delivered to the handlers afterwards, and their delivery timers outlived the instance. `destroy()` now cancels deliveries that have not run yet.
+- Tokens restored from storage whose access token had already expired were never refreshed on start, so the user stayed logged out until a request got a 401, although a refresh token was stored. `createAuthKeeper()` now starts a refresh for them in the background (not with `autoRefresh: false`); `await auth.refresh()` waits for it.
+
 ## [1.3.1] - 2026-12-02
 
 ### Fixed

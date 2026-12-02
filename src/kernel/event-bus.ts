@@ -15,6 +15,8 @@ type AnyEventHandler = (event: AuthEvent) => void
  */
 export class EventBus {
   private handlers: Map<EventType, Set<AnyEventHandler>> = new Map()
+  /** Deliveries scheduled by emit() and not run yet (cancelled by clear()) */
+  private pending: Set<ReturnType<typeof setTimeout>> = new Set()
 
   /**
    * Subscribe to an event
@@ -69,7 +71,8 @@ export class EventBus {
     }
 
     // Execute handlers in next tick to prevent blocking
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      this.pending.delete(timer)
       handlerSet.forEach((handler) => {
         try {
           handler(event)
@@ -79,12 +82,16 @@ export class EventBus {
         }
       })
     }, 0)
+    this.pending.add(timer)
   }
 
   /**
-   * Remove all event handlers
+   * Remove all event handlers and cancel deliveries that have not run yet
+   * (no handler runs after the kernel is destroyed)
    */
   clear(): void {
+    this.pending.forEach((timer) => clearTimeout(timer))
+    this.pending.clear()
     this.handlers.clear()
   }
 

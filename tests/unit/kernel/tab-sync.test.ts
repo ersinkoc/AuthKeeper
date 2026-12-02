@@ -259,8 +259,10 @@ describe('storage event transport (no BroadcastChannel)', () => {
     storageEvent(CHANNEL, null)
     storageEvent(CHANNEL, '{not json')
     expect(received).toEqual([])
-    storageEvent(CHANNEL, JSON.stringify(message()))
-    expect(received).toEqual([message()])
+    // One message object: message() stamps `gen` from Date.now(), which can tick between calls
+    const sent = message()
+    storageEvent(CHANNEL, JSON.stringify(sent))
+    expect(received).toEqual([sent])
   })
 
   it('close() removes the listener', () => {

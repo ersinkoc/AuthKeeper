@@ -233,6 +233,11 @@ auth.on('error', (event) => {
 })
 ```
 
+Handlers run asynchronously, on the next tick after the change. An event goes
+to the handlers that were subscribed when it happened (and are still
+subscribed when it is delivered): subscribing right after `setTokens()` does
+not replay that login. `destroy()` cancels deliveries that have not run yet.
+
 ### JWT Decoding
 
 ```typescript
@@ -260,8 +265,77 @@ auth.logout({ redirect: '/login' })
 
 ## 🧩 Framework Adapters
 
-The `@oxog/authkeeper/react`, `/vue` and `/svelte` entry points are reserved
-placeholders in this release and do not export hooks or stores yet.
+Thin bindings over the same instance; the frameworks are optional peer
+dependencies (install the one you use). Every adapter exposes the same state:
+
+```typescript
+interface AuthState {
+  isAuthenticated: boolean     // access token set and not expired
+  accessToken: string | null
+  user: TokenPayload | null    // decoded JWT payload (null for opaque tokens)
+  expiresAt: Date | null
+  error: AuthError | null      // last 'error' event while subscribed
+}
+```
+
+It updates after `login` (`setTokens()`), `refresh`, `logout` and `error`
+events and when the access token expires. `clearTokens()` emits no event, so
+use `logout()` to sign out.
+
+**React** (18+): `useSyncExternalStore`, so components re-render only when the
+state changes. On the server and during hydration the state is signed out.
+
+```tsx
+import { AuthProvider, useAuth } from '@oxog/authkeeper/react'
+
+const auth = await createAuthKeeper({ refreshToken: refreshFn })
+
+function App() {
+  return (
+    <AuthProvider auth={auth}>
+      <Profile />
+    </AuthProvider>
+  )
+}
+
+function Profile() {
+  const { isAuthenticated, user, logout } = useAuth() // or useAuth(auth)
+  return isAuthenticated ? <button onClick={() => logout()}>{user?.name}</button> : <Login />
+}
+```
+
+`useAuthKeeper()` returns the instance from `<AuthProvider>`.
+
+**Vue** (3.2+): read-only refs; stops listening when the component (or effect
+scope) is unmounted.
+
+```typescript
+import { authKeeperPlugin, useAuth } from '@oxog/authkeeper/vue'
+
+app.use(authKeeperPlugin(auth)) // or provideAuth(auth) in a parent's setup()
+
+// in setup()
+const { isAuthenticated, user, logout } = useAuth() // or useAuth(auth)
+```
+
+Outside a component, call the returned `stop()` when done.
+
+**Svelte** (3, 4 and 5): a readable store, listening to the instance only
+while subscribed.
+
+```svelte
+<script>
+  import { createAuthStore } from '@oxog/authkeeper/svelte'
+  const authStore = createAuthStore(auth)
+</script>
+
+{#if $authStore.isAuthenticated}
+  <button on:click={() => authStore.logout()}>{$authStore.user?.name}</button>
+{/if}
+```
+
+Every adapter also offers `setTokens(tokens)`, `logout(options?)` and
+`refresh()`.
 
 ## 🔌 Custom Plugins
 

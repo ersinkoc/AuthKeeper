@@ -281,6 +281,29 @@ describe('EventBus', () => {
 
       consoleErrorSpy.mockRestore()
     })
+
+    it('delivers only to handlers subscribed at emit time and still subscribed at delivery', () => {
+      const event: LogoutEvent = { type: 'logout', reason: 'manual', timestamp: 1 }
+      const removed = vi.fn()
+      const late = vi.fn()
+      const off = eventBus.on('logout', removed)
+      eventBus.emit(event)
+      eventBus.on('logout', late)
+      off()
+      eventBus.emit({ ...event, timestamp: 2 })
+      vi.runAllTimers()
+      expect(removed).not.toHaveBeenCalled()
+      expect(late).toHaveBeenCalledTimes(1)
+      expect(late).toHaveBeenCalledWith({ ...event, timestamp: 2 })
+
+      // Every handler of the type gone before delivery
+      const only = vi.fn()
+      const offOnly = eventBus.on('refresh', only)
+      eventBus.emit({ type: 'refresh', tokens: { accessToken: 'a' }, previousExpiresAt: null, newExpiresAt: null, timestamp: 3 })
+      offOnly()
+      vi.runAllTimers()
+      expect(only).not.toHaveBeenCalled()
+    })
   })
 
   describe('clear() - remove all handlers', () => {

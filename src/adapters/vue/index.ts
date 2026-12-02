@@ -1,9 +1,10 @@
 /**
  * Vue Adapter
  *
- * Vue composables for AuthKeeper.
- * Will be implemented in Phase 8.
+ * `useAuth()` composable, `provideAuth()` / `injectAuth()` and
+ * `authKeeperPlugin()` (Vue 3.2+).
  */
 
-// Placeholder export to prevent build errors
-export const __VUE_ADAPTER_PLACEHOLDER__ = true
+export { useAuth, provideAuth, injectAuth, authKeeperPlugin } from './use-auth'
+export type { UseAuthReturn } from './use-auth'
+export type { AuthState } from '../auth-source'

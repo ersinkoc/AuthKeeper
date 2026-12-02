@@ -42,6 +42,25 @@ describe('regressions 1.3.2', () => {
     expect(handler).not.toHaveBeenCalled()
   })
 
+  it('delivers an event only to handlers subscribed when it was emitted', async () => {
+    vi.useFakeTimers()
+    const auth = await createAuthKeeper({ autoRefresh: false, refreshToken: vi.fn() })
+    const early = vi.fn()
+    auth.on('login', early)
+    auth.setTokens({ accessToken: 'a', refreshToken: 'r' })
+    const late = vi.fn()
+    auth.on('login', late)
+    auth.setTokens({ accessToken: 'b', refreshToken: 'r' })
+
+    await vi.runAllTimersAsync()
+
+    // 1.3.1 also gave the first login to the late handler
+    expect(early).toHaveBeenCalledTimes(2)
+    expect(late).toHaveBeenCalledTimes(1)
+    expect(late.mock.calls[0]?.[0]).toMatchObject({ tokens: { accessToken: 'b' } })
+    auth.destroy()
+  })
+
   describe('expired tokens restored from storage', () => {
     it('are refreshed on start when a refresh token exists', async () => {
       let release!: () => void

@@ -1,0 +1,121 @@
+/**
+ * Framework-neutral view of an AuthKeeper instance, shared by the React, Vue
+ * and Svelte adapters: a cached state snapshot plus a change subscription.
+ */
+
+import type { AuthError, AuthKeeper, TokenPayload } from '../types'
+
+/** Longest delay setTimeout supports (2^31 - 1 ms) */
+const MAX_TIMEOUT_DELAY = 2_147_483_647
+
+/**
+ * Authentication state exposed by the adapters
+ */
+export interface AuthState {
+  /** An access token is set and has not expired */
+  isAuthenticated: boolean
+  /** Current access token */
+  accessToken: string | null
+  /** Decoded access token payload (null for opaque tokens or no token) */
+  user: TokenPayload | null
+  /** Access token expiry */
+  expiresAt: Date | null
+  /** Last error reported while subscribed (cleared by a login or refresh) */
+  error: AuthError | null
+}
+
+/** State used on the server and during hydration */
+export const SIGNED_OUT_STATE: AuthState = Object.freeze({
+  isAuthenticated: false,
+  accessToken: null,
+  user: null,
+  expiresAt: null,
+  error: null,
+})
+
+/**
+ * Snapshot source for one AuthKeeper instance
+ * @internal
+ */
+export interface AuthSource {
+  /** Current state; the same object until something changes */
+  getState: () => AuthState
+  /**
+   * Call `listener` after login, logout, refresh, error events and when the
+   * access token expires. Returns the unsubscribe function.
+   */
+  subscribe: (listener: () => void) => () => void
+}
+
+/**
+ * Create the snapshot source used by the adapters
+ * @internal
+ */
+export function createAuthSource(auth: AuthKeeper): AuthSource {
+  let state: AuthState | null = null
+  let error: AuthError | null = null
+
+  function getState(): AuthState {
+    const accessToken = auth.getAccessToken()
+    const isAuthenticated = auth.isAuthenticated()
+    const expiresAt = auth.getExpiresAt()
+    if (
+      state &&
+      state.accessToken === accessToken &&
+      state.isAuthenticated === isAuthenticated &&
+      state.expiresAt?.getTime() === expiresAt?.getTime() &&
+      state.error === error
+    ) {
+      return state
+    }
+    const user =
+      state && state.accessToken === accessToken ? state.user : accessToken ? auth.decode() : null
+    state = { isAuthenticated, accessToken, user, expiresAt, error }
+    return state
+  }
+
+  function subscribe(listener: () => void): () => void {
+    let timer: ReturnType<typeof setTimeout> | null = null
+
+    // Expiry changes isAuthenticated without an event: wake up at expiry
+    const scheduleExpiry = (): void => {
+      if (timer) clearTimeout(timer)
+      timer = null
+      const ms = auth.getAccessToken() ? auth.getTimeUntilExpiry() : null
+      if (!ms) return
+      timer = setTimeout(() => {
+        timer = null
+        listener()
+        scheduleExpiry()
+      }, Math.min(ms, MAX_TIMEOUT_DELAY))
+    }
+
+    const changed = (): void => {
+      scheduleExpiry()
+      listener()
+    }
+    const onSession = (): void => {
+      error = null
+      changed()
+    }
+
+    const offs = [
+      auth.on('login', onSession),
+      auth.on('refresh', onSession),
+      auth.on('logout', changed),
+      auth.on('error', (event) => {
+        error = event.error
+        changed()
+      }),
+    ]
+    scheduleExpiry()
+
+    return () => {
+      offs.forEach((off) => off())
+      if (timer) clearTimeout(timer)
+      timer = null
+    }
+  }
+
+  return { getState, subscribe }
+}

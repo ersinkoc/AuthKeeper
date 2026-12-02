@@ -7,8 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Framework adapters, replacing the placeholder entry points: `@oxog/authkeeper/react` (`AuthProvider`, `useAuth()`, `useAuthKeeper()`; `useSyncExternalStore`, signed-out state on the server and during hydration), `@oxog/authkeeper/vue` (`useAuth()` composable with read-only refs, `provideAuth()`, `injectAuth()`, `authKeeperPlugin()`) and `@oxog/authkeeper/svelte` (`createAuthStore()`, a readable store for Svelte 3–5). They share one state shape (`isAuthenticated`, `accessToken`, `user`, `expiresAt`, `error`), update on login / refresh / logout / error events and at token expiry, and stop listening on unmount.
+
+### Changed
+
+- Peer dependencies (all optional): `react` `>=18.0.0` (was `>=17.0.0`; the hooks need `useSyncExternalStore`), `vue` `>=3.2.0` (was `>=3.0.0`; `onScopeDispose`), and `@types/react` `>=18.0.0` is declared because the React adapter's types import React's (React 19 no longer bundles them).
+
 ### Fixed
 
+- A handler subscribed after an event was emitted, but before its next-tick delivery, still received that event (e.g. `auth.setTokens(...)` then `auth.on('login', ...)` fired for that earlier login). Events now go only to handlers subscribed when they are emitted and still subscribed at delivery.
 - Events emitted just before `destroy()` (e.g. `logout()` then `destroy()`) were still delivered to the handlers afterwards, and their delivery timers outlived the instance. `destroy()` now cancels deliveries that have not run yet.
 - Tokens restored from storage whose access token had already expired were never refreshed on start, so the user stayed logged out until a request got a 401, although a refresh token was stored. `createAuthKeeper()` now starts a refresh for them in the background (not with `autoRefresh: false`); `await auth.refresh()` waits for it.
 

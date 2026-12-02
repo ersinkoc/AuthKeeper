@@ -1,9 +1,9 @@
 /**
  * Svelte Adapter
  *
- * Svelte stores for AuthKeeper.
- * Will be implemented in Phase 9.
+ * `createAuthStore()`: a readable store (`$auth`) for Svelte 3, 4 and 5.
  */
 
-// Placeholder export to prevent build errors
-export const __SVELTE_ADAPTER_PLACEHOLDER__ = true
+export { createAuthStore } from './auth-store'
+export type { AuthStore } from './auth-store'
+export type { AuthState } from '../auth-source'

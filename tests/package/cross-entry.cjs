@@ -8,6 +8,10 @@ assert.equal(root.TokenStorePlugin, plugins.TokenStorePlugin);
 assert.equal(typeof root.parseCookies, 'function');
 assert.equal(typeof root.WebStorageAdapter, 'function');
 assert.match(pkg.version, /^\d+\.\d+\.\d+/);
+// CommonJS builds of the adapters load their frameworks with require()
+assert.equal(typeof require('@oxog/authkeeper/react').useAuth, 'function');
+assert.equal(typeof require('@oxog/authkeeper/vue').useAuth, 'function');
+assert.equal(typeof require('@oxog/authkeeper/svelte').createAuthStore, 'function');
 
 (async () => {
   const auth = await root.createAuthKeeper({ refreshToken: async () => ({ accessToken: 'x' }) });

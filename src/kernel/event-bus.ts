@@ -61,6 +61,8 @@ export class EventBus {
    * Emit an event to all subscribers
    *
    * Handlers are executed asynchronously in the next tick to prevent blocking.
+   * The event goes to the handlers subscribed when it is emitted (a handler
+   * added later does not receive it) that are still subscribed at delivery.
    *
    * @param event - Event to emit
    */
@@ -69,11 +71,14 @@ export class EventBus {
     if (!handlerSet || handlerSet.size === 0) {
       return
     }
+    const recipients = Array.from(handlerSet)
 
     // Execute handlers in next tick to prevent blocking
     const timer = setTimeout(() => {
       this.pending.delete(timer)
-      handlerSet.forEach((handler) => {
+      recipients.forEach((handler) => {
+        // Unsubscribed meanwhile (also by an earlier handler of this event)
+        if (this.handlers.get(event.type)?.has(handler) !== true) return
         try {
           handler(event)
         } catch (error) {

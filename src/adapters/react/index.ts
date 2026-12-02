@@ -1,9 +1,9 @@
 /**
  * React Adapter
  *
- * React hooks and components for AuthKeeper.
- * Will be implemented in Phase 7.
+ * `<AuthProvider>`, `useAuth()` and `useAuthKeeper()` (React 18+).
  */
 
-// Placeholder export to prevent build errors
-export const __REACT_ADAPTER_PLACEHOLDER__ = true
+export { AuthProvider, useAuth, useAuthKeeper } from './use-auth'
+export type { AuthProviderProps, UseAuthReturn } from './use-auth'
+export type { AuthState } from '../auth-source'

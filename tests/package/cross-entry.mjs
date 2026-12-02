@@ -38,6 +38,16 @@ assert.equal(typeof react.useAuth, 'function')
 assert.equal(typeof react.AuthProvider, 'function')
 assert.equal(typeof vue.useAuth, 'function')
 assert.equal(typeof svelte.createAuthStore, 'function')
+for (const name of ['useToken', 'useUser', 'RequireAuth', 'withAuth']) {
+  assert.equal(typeof react[name], 'function', `react.${name}`)
+}
+function Panel() {
+  return null
+}
+// forwardRef() works with every supported React major (18 and 19)
+const guarded = react.withAuth(Panel, { fallback: null })
+assert.equal(guarded.displayName, 'withAuth(Panel)')
+assert.equal(guarded.$$typeof, Symbol.for('react.forward_ref'))
 const adapterAuth = await root.createAuthKeeper({
   refreshToken: async () => ({ accessToken: 'x' }),
 })
@@ -49,9 +59,24 @@ adapterAuth.setTokens({ accessToken: 'tok', expiresIn: 3600 })
 await new Promise((resolve) => setTimeout(resolve, 0)) // events are delivered on the next tick
 assert.equal(current.isAuthenticated, true)
 stop()
+const tokenStore = svelte.createTokenStore(adapterAuth)
+const userStore = svelte.createUserStore(adapterAuth)
+let tokens
+const stopTokens = tokenStore.subscribe((value) => (tokens = value))
+assert.equal(tokens.accessToken, 'tok')
+assert.equal(typeof tokenStore.authFetch, 'function')
+stopTokens()
+assert.equal(userStore.getClaim('sub'), undefined) // opaque token
 const vueAuth = vue.useAuth(adapterAuth)
 assert.equal(vueAuth.isAuthenticated.value, true)
 vueAuth.stop()
+const vueToken = vue.useToken(adapterAuth)
+assert.equal(vueToken.accessToken.value, 'tok')
+assert.equal(vueToken.isExpired.value, false)
+vueToken.stop()
+const vueUser = vue.useUser(adapterAuth)
+assert.equal(vueUser.user.value, null)
+vueUser.stop()
 const warn = console.warn
 console.warn = () => {} // Vue warns about inject() outside setup()
 assert.throws(

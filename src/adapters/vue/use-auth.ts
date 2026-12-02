@@ -12,6 +12,7 @@ import {
   type App,
   type ComputedRef,
   type InjectionKey,
+  type ShallowRef,
 } from 'vue'
 import {
   AuthError,
@@ -20,7 +21,7 @@ import {
   type TokenPayload,
   type TokenSet,
 } from '../../types'
-import { createAuthSource } from '../auth-source'
+import { createAuthSource, type AuthSource } from '../auth-source'
 
 const AUTH_KEY: InjectionKey<AuthKeeper> = Symbol('authkeeper')
 
@@ -59,6 +60,25 @@ export function authKeeperPlugin(auth: AuthKeeper): { install(app: App): void } 
 }
 
 /**
+ * A shallow ref of `read(source)`, updated while the calling component (or
+ * effect scope) lives. It only triggers when the snapshot changes.
+ * @internal
+ */
+export function useSnapshot<T>(
+  auth: AuthKeeper | undefined,
+  read: (source: AuthSource) => T,
+): { instance: AuthKeeper; state: Readonly<ShallowRef<T>>; stop: () => void } {
+  const instance = auth ?? injectAuth()
+  const source = createAuthSource(instance)
+  const state = shallowRef(read(source))
+  const stop = source.subscribe(() => {
+    state.value = read(source)
+  })
+  if (getCurrentScope()) onScopeDispose(stop)
+  return { instance, state, stop }
+}
+
+/**
  * useAuth() return value: read-only refs plus actions
  */
 export interface UseAuthReturn {
@@ -82,14 +102,7 @@ export interface UseAuthReturn {
  * @param auth - Instance to use (default: the provided one)
  */
 export function useAuth(auth?: AuthKeeper): UseAuthReturn {
-  const instance = auth ?? injectAuth()
-  const source = createAuthSource(instance)
-  const state = shallowRef(source.getState())
-  const stop = source.subscribe(() => {
-    state.value = source.getState()
-  })
-  if (getCurrentScope()) onScopeDispose(stop)
-
+  const { instance, state, stop } = useSnapshot(auth, (source) => source.getState())
   return {
     isAuthenticated: computed(() => state.value.isAuthenticated),
     accessToken: computed(() => state.value.accessToken),

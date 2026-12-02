@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- React adapter: `useToken()` (`accessToken`, `refreshToken`, `isExpired`, `expiresAt`, `authFetch`) and `useUser()` (`user`, `claims`, `getClaim()`), which re-render only when their part of the state changes; `<RequireAuth>` (`fallback`, `loadingFallback`, `roles` (any of), `permissions` (all of), `onUnauthorized(reason)`), which renders `loadingFallback` on the server and during hydration so protected content never flashes; and `withAuth(Component, options)`, which wraps a component in it, forwards the ref and is named `withAuth(Name)`.
+- Vue adapter: `useToken()` and `useUser()` composables (read-only refs, stopped with the component / effect scope).
+- Svelte adapter: `createTokenStore(auth)` (with `authFetch`) and `createUserStore(auth)` (with `getClaim()`), readable stores that notify only when their value changes.
+
 ## [1.4.0] - 2026-12-02
 
 ### Added

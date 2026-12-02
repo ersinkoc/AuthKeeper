@@ -34,12 +34,50 @@ export const SIGNED_OUT_STATE: AuthState = Object.freeze({
 })
 
 /**
+ * Token state exposed by `useToken()` / `createTokenStore()`
+ */
+export interface TokenState {
+  /** Current access token */
+  accessToken: string | null
+  /** Current refresh token (null when none is stored, e.g. an httpOnly cookie) */
+  refreshToken: string | null
+  /** An access token is set but has expired */
+  isExpired: boolean
+  /** Access token expiry */
+  expiresAt: Date | null
+}
+
+/** Token state used on the server and during hydration */
+export const NO_TOKEN_STATE: TokenState = Object.freeze({
+  accessToken: null,
+  refreshToken: null,
+  isExpired: false,
+  expiresAt: null,
+})
+
+/** Claims of a signed-out user (or an opaque token) */
+export const NO_CLAIMS: TokenPayload = Object.freeze({})
+
+/**
+ * One claim of a decoded token payload
+ * @internal
+ */
+export function readClaim<K extends keyof TokenPayload>(
+  user: TokenPayload | null,
+  key: K,
+): TokenPayload[K] | undefined {
+  return user ? user[key] : undefined
+}
+
+/**
  * Snapshot source for one AuthKeeper instance
  * @internal
  */
 export interface AuthSource {
   /** Current state; the same object until something changes */
   getState: () => AuthState
+  /** Current token state; the same object until a token or the expiry changes */
+  getTokenState: () => TokenState
   /**
    * Call `listener` after login, logout, refresh, error events and when the
    * access token expires. Returns the unsubscribe function.
@@ -72,6 +110,25 @@ export function createAuthSource(auth: AuthKeeper): AuthSource {
       state && state.accessToken === accessToken ? state.user : accessToken ? auth.decode() : null
     state = { isAuthenticated, accessToken, user, expiresAt, error }
     return state
+  }
+
+  let tokenState: TokenState | null = null
+
+  function getTokenState(): TokenState {
+    const { accessToken, isAuthenticated, expiresAt } = getState()
+    const refreshToken = auth.getRefreshToken()
+    const isExpired = accessToken !== null && !isAuthenticated
+    if (
+      tokenState &&
+      tokenState.accessToken === accessToken &&
+      tokenState.refreshToken === refreshToken &&
+      tokenState.isExpired === isExpired &&
+      tokenState.expiresAt?.getTime() === expiresAt?.getTime()
+    ) {
+      return tokenState
+    }
+    tokenState = { accessToken, refreshToken, isExpired, expiresAt }
+    return tokenState
   }
 
   function subscribe(listener: () => void): () => void {
@@ -120,5 +177,5 @@ export function createAuthSource(auth: AuthKeeper): AuthSource {
     }
   }
 
-  return { getState, subscribe }
+  return { getState, getTokenState, subscribe }
 }

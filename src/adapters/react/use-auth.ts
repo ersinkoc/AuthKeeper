@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from 'react'
 import { AuthError, type AuthKeeper, type LogoutOptions, type TokenSet } from '../../types'
-import { createAuthSource, SIGNED_OUT_STATE, type AuthState } from '../auth-source'
+import { createAuthSource, SIGNED_OUT_STATE, type AuthSource, type AuthState } from '../auth-source'
 
 const AuthContext = createContext<AuthKeeper | null>(null)
 
@@ -57,6 +57,30 @@ export interface UseAuthReturn extends AuthState {
 const getServerState = (): AuthState => SIGNED_OUT_STATE
 
 /**
+ * The given instance, else the one from <AuthProvider>
+ * @internal
+ */
+export function useAuthInstance(auth: AuthKeeper | undefined, caller: string): AuthKeeper {
+  const fromContext = useContext(AuthContext)
+  const instance = auth ?? fromContext
+  if (!instance) {
+    throw new AuthError(
+      'CONFIG_ERROR',
+      `${caller} needs an AuthKeeper instance: pass it or render inside <AuthProvider auth={...}>`,
+    )
+  }
+  return instance
+}
+
+/**
+ * The snapshot source of an instance, kept for the component's lifetime
+ * @internal
+ */
+export function useAuthSource(instance: AuthKeeper): AuthSource {
+  return useMemo(() => createAuthSource(instance), [instance])
+}
+
+/**
  * Subscribe a component to the auth state.
  *
  * Re-renders after login, logout, refresh and error events and when the
@@ -66,16 +90,8 @@ const getServerState = (): AuthState => SIGNED_OUT_STATE
  * @param auth - Instance to use (default: the one from <AuthProvider>)
  */
 export function useAuth(auth?: AuthKeeper): UseAuthReturn {
-  const fromContext = useContext(AuthContext)
-  const instance = auth ?? fromContext
-  if (!instance) {
-    throw new AuthError(
-      'CONFIG_ERROR',
-      'useAuth() needs an AuthKeeper instance: pass it or render inside <AuthProvider auth={...}>',
-    )
-  }
-
-  const source = useMemo(() => createAuthSource(instance), [instance])
+  const instance = useAuthInstance(auth, 'useAuth()')
+  const source = useAuthSource(instance)
   const state = useSyncExternalStore(source.subscribe, source.getState, getServerState)
 
   const actions = useMemo(

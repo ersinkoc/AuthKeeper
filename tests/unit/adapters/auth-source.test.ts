@@ -1,6 +1,12 @@
 import { vi } from 'vitest'
 import { createAuthKeeper } from '../../../src/factory'
-import { createAuthSource, SIGNED_OUT_STATE } from '../../../src/adapters/auth-source'
+import {
+  createAuthSource,
+  NO_CLAIMS,
+  NO_TOKEN_STATE,
+  readClaim,
+  SIGNED_OUT_STATE,
+} from '../../../src/adapters/auth-source'
 import { AuthError } from '../../../src/types'
 import { createTestToken } from '../../fixtures/test-tokens'
 
@@ -112,5 +118,35 @@ describe('createAuthSource', () => {
     stop()
     expect(vi.getTimerCount()).toBe(0)
     stop() // idempotent
+  })
+
+  it('getTokenState() keeps its snapshot until a token or the expiry changes', async () => {
+    vi.useFakeTimers()
+    const { auth, source } = await setup()
+    const empty = source.getTokenState()
+    expect(empty).toEqual(NO_TOKEN_STATE)
+    expect(source.getTokenState()).toBe(empty)
+
+    auth.setTokens({ accessToken: 'a1', refreshToken: 'r1', expiresIn: 60 })
+    const first = source.getTokenState()
+    expect(first).toMatchObject({ accessToken: 'a1', refreshToken: 'r1', isExpired: false })
+    auth.emit({ type: 'error', error: new Error('x') as never, context: 'network', timestamp: 0 })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(source.getTokenState()).toBe(first)
+
+    auth.setTokens({ accessToken: 'a1', refreshToken: 'r2', expiresIn: 60 }) // new refresh token
+    const second = source.getTokenState()
+    expect(second).not.toBe(first)
+    expect(second.refreshToken).toBe('r2')
+
+    vi.advanceTimersByTime(60_000)
+    expect(source.getTokenState()).toMatchObject({ accessToken: 'a1', isExpired: true })
+    auth.destroy()
+  })
+
+  it('readClaim() reads one claim of a payload', () => {
+    expect(readClaim(null, 'sub')).toBeUndefined()
+    expect(readClaim({ sub: 'u' }, 'sub')).toBe('u')
+    expect(NO_CLAIMS).toEqual({})
   })
 })

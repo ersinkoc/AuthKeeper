@@ -306,6 +306,48 @@ function Profile() {
 
 `useAuthKeeper()` returns the instance from `<AuthProvider>`.
 
+`useToken()` and `useUser()` re-render only when their part of the state
+changes (a token or the expiry, respectively the access token):
+
+```tsx
+import { useToken, useUser } from '@oxog/authkeeper/react'
+
+function Orders() {
+  const { isExpired, authFetch } = useToken() // also accessToken, refreshToken, expiresAt
+  const { getClaim } = useUser() // also user, claims
+  if (isExpired) return <p>Session expired</p>
+  // authFetch = auth.createFetch(): adds the Bearer header, refreshes on 401
+  return <button onClick={() => authFetch('/api/orders')}>Orders of {getClaim('email')}</button>
+}
+```
+
+`<RequireAuth>` renders its children only while signed in (and, if given,
+with at least one of `roles` and all of `permissions`, from the token's
+`roles` / `permissions` claims), else `fallback`. `onUnauthorized(reason)`
+(`'unauthenticated'` or `'forbidden'`) is called once each time access is lost,
+e.g. to redirect. On the server and during hydration it renders
+`loadingFallback` (default: nothing), so protected content never flashes and
+the markup hydrates without a mismatch. `withAuth()` wraps a component in it,
+forwarding the ref and naming the wrapper `withAuth(Name)`:
+
+```tsx
+import { RequireAuth, withAuth } from '@oxog/authkeeper/react'
+
+<RequireAuth
+  roles={['admin']}
+  fallback={<AccessDenied />}
+  loadingFallback={<Spinner />}
+  onUnauthorized={(reason) => reason === 'unauthenticated' && navigate('/login')}
+>
+  <AdminPanel />
+</RequireAuth>
+
+const ProtectedSettings = withAuth(Settings, { fallback: <LoginPage /> })
+```
+
+These checks only decide what to render: the server must still authorize
+every request.
+
 **Vue** (3.2+): read-only refs; stops listening when the component (or effect
 scope) is unmounted.
 
@@ -316,6 +358,18 @@ app.use(authKeeperPlugin(auth)) // or provideAuth(auth) in a parent's setup()
 
 // in setup()
 const { isAuthenticated, user, logout } = useAuth() // or useAuth(auth)
+```
+
+`useToken()` (`accessToken`, `refreshToken`, `isExpired`, `expiresAt` refs and
+`authFetch`) and `useUser()` (`user` and `claims` refs, `getClaim(key)`) work
+the same way:
+
+```typescript
+import { useToken, useUser } from '@oxog/authkeeper/vue'
+
+const { isExpired, authFetch } = useToken()
+const { user, getClaim } = useUser()
+const roles = computed(() => getClaim('roles') ?? [])
 ```
 
 Outside a component, call the returned `stop()` when done.
@@ -332,6 +386,24 @@ while subscribed.
 {#if $authStore.isAuthenticated}
   <button on:click={() => authStore.logout()}>{$authStore.user?.name}</button>
 {/if}
+```
+
+`createTokenStore(auth)` holds the tokens (`accessToken`, `refreshToken`,
+`isExpired`, `expiresAt`) and offers `authFetch`; `createUserStore(auth)` holds
+the decoded payload (or `null`) and offers `getClaim(key)`. Each notifies its
+subscribers only when its value changes:
+
+```svelte
+<script>
+  import { createTokenStore, createUserStore } from '@oxog/authkeeper/svelte'
+  const tokens = createTokenStore(auth)
+  const user = createUserStore(auth)
+</script>
+
+{#if $tokens.isExpired}<p>Session expired</p>{/if}
+<button on:click={() => tokens.authFetch('/api/orders')}>
+  Orders of {$user?.email ?? 'nobody'}
+</button>
 ```
 
 Every adapter also offers `setTokens(tokens)`, `logout(options?)` and

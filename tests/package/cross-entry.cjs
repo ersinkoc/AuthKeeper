@@ -9,9 +9,19 @@ assert.equal(typeof root.parseCookies, 'function')
 assert.equal(typeof root.WebStorageAdapter, 'function')
 assert.match(pkg.version, /^\d+\.\d+\.\d+/)
 // CommonJS builds of the adapters load their frameworks with require()
-assert.equal(typeof require('@oxog/authkeeper/react').useAuth, 'function')
-assert.equal(typeof require('@oxog/authkeeper/vue').useAuth, 'function')
-assert.equal(typeof require('@oxog/authkeeper/svelte').createAuthStore, 'function')
+const react = require('@oxog/authkeeper/react')
+const vue = require('@oxog/authkeeper/vue')
+const svelte = require('@oxog/authkeeper/svelte')
+for (const name of ['useAuth', 'useToken', 'useUser', 'RequireAuth', 'withAuth']) {
+  assert.equal(typeof react[name], 'function', `react.${name}`)
+}
+assert.equal(react.withAuth(function Panel() {}).displayName, 'withAuth(Panel)')
+for (const name of ['useAuth', 'useToken', 'useUser']) {
+  assert.equal(typeof vue[name], 'function', `vue.${name}`)
+}
+for (const name of ['createAuthStore', 'createTokenStore', 'createUserStore']) {
+  assert.equal(typeof svelte[name], 'function', `svelte.${name}`)
+}
 ;(async () => {
   const auth = await root.createAuthKeeper({ refreshToken: async () => ({ accessToken: 'x' }) })
   auth.setTokens({ accessToken: 'tok', expiresIn: 3600 })

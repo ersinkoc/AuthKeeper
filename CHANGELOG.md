@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-03
+
 ### Fixed
 
 - `destroy()` while `init()` was still installing an async plugin (`plugins` option or `register()`): the plugin's `install()` finished afterwards and its setup (timers, listeners) stayed in place with nothing left to call its `uninstall()`, `init()` went on installing the remaining plugins into the destroyed kernel, and the kernel was left marked as initialized, so a later `init()` did nothing. A plugin removed (`unregister()` / `destroy()`) before its install finishes is now uninstalled when the install completes, and an `init()` interrupted by `destroy()` stops there.

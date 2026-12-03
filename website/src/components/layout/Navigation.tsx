@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { useTheme } from '@/components/theme-provider'
+import { useTheme } from '@/components/shared/ThemeProvider'
 import { Moon, Sun, Github, Menu, X } from 'lucide-react'
 import { useState } from 'react'
 

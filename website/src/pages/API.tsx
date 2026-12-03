@@ -285,7 +285,7 @@ export function API() {
                 </div>
 
                 <div className="space-y-6">
-                  {category.methods.map((method, methodIndex) => (
+                  {category.methods.map((method) => (
                     <Card key={method.name}>
                       <CardHeader>
                         <CardTitle className="font-mono text-xl">

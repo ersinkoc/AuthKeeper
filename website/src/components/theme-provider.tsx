@@ -62,6 +62,7 @@ export function ThemeProvider({
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- the hook needs the provider's private context
 export const useTheme = () => {
   const context = useContext(ThemeProviderContext)
 

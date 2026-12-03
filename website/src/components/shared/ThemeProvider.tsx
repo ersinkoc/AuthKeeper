@@ -55,6 +55,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- the hook needs the provider's private context
 export function useTheme() {
   const context = useContext(ThemeContext)
   if (!context) {

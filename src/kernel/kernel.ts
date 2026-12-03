@@ -70,6 +70,8 @@ export class AuthKeeperKernel implements AuthKeeper {
   private eventBus: EventBus
   private options: KernelOptions
   private initialized: boolean = false
+  /** Bumped by destroy(): an init() that was in progress stops there */
+  private lifecycle = 0
   /** Cross-tab sync, while `syncTabs` is on and the storage is shared */
   private tabSync: TabSync | null = null
   /** Refresh tokens another tab replaced (refreshed or signed out) */
@@ -109,9 +111,11 @@ export class AuthKeeperKernel implements AuthKeeper {
     // For now, we just mark as initialized
 
     // Install user-provided plugins
+    const lifecycle = this.lifecycle
     if (this.options.plugins) {
       for (const plugin of this.options.plugins) {
         await this.register(plugin)
+        if (this.lifecycle !== lifecycle) return
       }
     }
 
@@ -123,6 +127,8 @@ export class AuthKeeperKernel implements AuthKeeper {
    * Destroy the kernel and cleanup
    */
   destroy(): void {
+    this.lifecycle++
+
     // Cancel any scheduled refreshes
     this.cancelScheduledRefresh()
 

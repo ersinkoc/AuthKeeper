@@ -93,6 +93,48 @@ describe('AuthKeeperKernel', () => {
       expect(customPlugin.install).toHaveBeenCalled()
     })
 
+    it('stops an init() that is still installing plugins when destroy() is called', async () => {
+      let release!: () => void
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      const slow: Plugin = {
+        name: 'slow-plugin',
+        version: '1.0.0',
+        type: 'optional',
+        install: vi.fn(async () => {
+          await gate
+          return {}
+        }),
+        uninstall: vi.fn(),
+      }
+      const next: Plugin = {
+        name: 'next-plugin',
+        version: '1.0.0',
+        type: 'optional',
+        install: vi.fn().mockReturnValue({}),
+        uninstall: vi.fn(),
+      }
+
+      const kernel = new AuthKeeperKernel({
+        refreshToken: mockRefreshToken,
+        plugins: [slow, next],
+      })
+
+      const init = kernel.init()
+      kernel.destroy()
+      release()
+      await init
+
+      // The late install is undone and init() goes no further
+      expect(slow.uninstall).toHaveBeenCalledTimes(1)
+      expect(next.install).not.toHaveBeenCalled()
+      expect(kernel.listPlugins()).toEqual([])
+
+      // The kernel was not left marked as initialized: init() runs again
+      await kernel.init()
+      expect(next.install).toHaveBeenCalledTimes(1)
+      expect(kernel.listPlugins().map((p) => p.name)).toEqual(['slow-plugin', 'next-plugin'])
+    })
+
     it('should not initialize twice', async () => {
       const customPlugin: Plugin = {
         name: 'custom-plugin',

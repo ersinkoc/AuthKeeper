@@ -66,17 +66,30 @@ export class PluginRegistry {
       return
     }
 
+    let api: unknown
     try {
       // Call plugin's install method
-      const api: unknown = await instance.plugin.install(kernel)
-      instance.api = api || null
-      instance.installed = true
+      api = await instance.plugin.install(kernel)
     } catch (error) {
       throw new AuthError('CONFIG_ERROR', `Failed to install plugin "${name}"`, {
         cause: error as Error,
         context: { pluginName: name },
       })
     }
+
+    // Unregistered (or the kernel destroyed) while installing: undo the
+    // install instead of leaving it running with nothing to uninstall it
+    if (this.plugins.get(name) !== instance) {
+      try {
+        await instance.plugin.uninstall?.()
+      } catch (error) {
+        console.error(`[AuthKeeper] Error uninstalling plugin "${name}":`, error)
+      }
+      return
+    }
+
+    instance.api = api || null
+    instance.installed = true
   }
 
   /**

@@ -175,6 +175,65 @@ describe('PluginRegistry', () => {
       expect(registry.isInstalled('async-plugin')).toBe(true)
       expect(registry.getApi('async-plugin')).toEqual({ async: true })
     })
+
+    it('undoes an install that finishes after the plugin was removed', async () => {
+      const gated = () => {
+        let release!: () => void
+        const gate = new Promise<void>((resolve) => (release = resolve))
+        return { gate, release }
+      }
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const a = gated()
+      const plain = createMockPlugin('plain', {
+        install: vi.fn(async () => {
+          await a.gate
+          return { api: 'late' }
+        }),
+      })
+      registry.register(plain)
+      const installing = registry.install('plain', mockKernel)
+      await registry.uninstall('plain')
+      a.release()
+      await installing
+      expect(plain.uninstall).toHaveBeenCalledTimes(1)
+      expect(registry.has('plain')).toBe(false)
+
+      // Removed by clear() (kernel destroy), and an uninstall that throws
+      const b = gated()
+      const throwing = createMockPlugin('throwing', {
+        install: vi.fn(async () => {
+          await b.gate
+        }),
+        uninstall: vi.fn(() => {
+          throw new Error('uninstall failed')
+        }),
+      })
+      registry.register(throwing)
+      const installingThrowing = registry.install('throwing', mockKernel)
+      registry.clear()
+      b.release()
+      await expect(installingThrowing).resolves.toBeUndefined()
+      expect(throwing.uninstall).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalled()
+
+      // A plugin without uninstall()
+      const c = gated()
+      const noUninstall = createMockPlugin('no-uninstall', {
+        install: vi.fn(async () => {
+          await c.gate
+        }),
+        uninstall: undefined,
+      })
+      registry.register(noUninstall)
+      const installingNoUninstall = registry.install('no-uninstall', mockKernel)
+      registry.clear()
+      c.release()
+      await expect(installingNoUninstall).resolves.toBeUndefined()
+      expect(registry.isInstalled('no-uninstall')).toBe(false)
+
+      consoleError.mockRestore()
+    })
   })
 
   describe('uninstall()', () => {

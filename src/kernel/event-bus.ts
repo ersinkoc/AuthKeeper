@@ -80,7 +80,13 @@ export class EventBus {
         // Unsubscribed meanwhile (also by an earlier handler of this event)
         if (this.handlers.get(event.type)?.has(handler) !== true) return
         try {
-          handler(event)
+          const result: unknown = handler(event)
+          // An async handler's rejection is logged like a sync throw
+          if (result && typeof (result as Promise<unknown>).then === 'function') {
+            ;(result as Promise<unknown>).then(undefined, (error: unknown) => {
+              console.error(`[AuthKeeper] Error in event handler for ${event.type}:`, error)
+            })
+          }
         } catch (error) {
           // Log error but don't throw to prevent one handler from breaking others
           console.error(`[AuthKeeper] Error in event handler for ${event.type}:`, error)

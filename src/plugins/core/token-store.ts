@@ -15,6 +15,7 @@ import {
 } from '../../types'
 import { getTokenExpiry, isValidJwtFormat } from '../../utils/jwt'
 import { isStoredTokens } from './stored-tokens'
+import { notify } from '../../utils/callback'
 
 /**
  * Token Store API
@@ -155,8 +156,11 @@ export class TokenStorePlugin implements Plugin {
     this.persist(this.tokens)
 
     // Call callback if provided
-    if (this.options.onSet) {
-      this.options.onSet(this.tokens)
+    // Callback errors are reported, they do not undo the stored tokens
+    const { onSet } = this.options
+    if (onSet) {
+      const tokens = this.tokens
+      notify(this.kernel, 'storage', 'onSet', () => onSet(tokens))
     }
   }
 
@@ -175,8 +179,9 @@ export class TokenStorePlugin implements Plugin {
     this.persist(null)
 
     // Call callback if provided
-    if (this.options.onClear) {
-      this.options.onClear()
+    const { onClear } = this.options
+    if (onClear) {
+      notify(this.kernel, 'storage', 'onClear', () => onClear())
     }
   }
 

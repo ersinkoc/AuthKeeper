@@ -511,8 +511,27 @@ export class AuthKeeperKernel implements AuthKeeper {
     this.eventBus.emit(event)
 
     // Call global error handler if it's an error event
+    // A user callback's error that nobody listens for is logged, not dropped
+    if (
+      event.type === 'error' &&
+      event.error.code === 'CALLBACK_ERROR' &&
+      !this.options.onError &&
+      this.eventBus.getHandlerCount('error') === 0
+    ) {
+      console.error(`[AuthKeeper] ${event.error.message}:`, event.error.cause ?? event.error)
+    }
+
+    // An error thrown (or rejected) by onError itself is logged, never
+    // thrown into the library code that reported the error
     if (event.type === 'error' && this.options.onError) {
-      this.options.onError(event.error)
+      try {
+        const result: unknown = this.options.onError(event.error)
+        if (result && typeof (result as Promise<unknown>).then === 'function') {
+          ;(result as Promise<unknown>).then(undefined, logOnErrorFailure)
+        }
+      } catch (error) {
+        logOnErrorFailure(error)
+      }
     }
   }
 
@@ -720,4 +739,8 @@ export class AuthKeeperKernel implements AuthKeeper {
       this.remoteWaiters.add(wake)
     })
   }
+}
+
+function logOnErrorFailure(error: unknown): void {
+  console.error('[AuthKeeper] Error in onError handler:', error)
 }

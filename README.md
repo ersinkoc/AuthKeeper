@@ -238,6 +238,14 @@ to the handlers that were subscribed when it happened (and are still
 subscribed when it is delivered): subscribing right after `setTokens()` does
 not replay that login. `destroy()` cancels deliveries that have not run yet.
 
+Errors thrown by your callbacks never fail the operation that called them.
+An error from an event handler, or from `onError` itself, is logged with
+`console.error` (prefix `[AuthKeeper]`); an error from a notification callback
+(`onRefreshStart` / `onRefreshSuccess` / `onRefreshError`, the token store's
+`onSet` / `onClear`, an async `onUnauthorized`) is emitted as an `error` event
+with code `CALLBACK_ERROR` (the original error is its `cause`) and logged when
+nobody listens. A synchronous throw from `onUnauthorized` rejects that fetch.
+
 ### JWT Decoding
 
 ```typescript

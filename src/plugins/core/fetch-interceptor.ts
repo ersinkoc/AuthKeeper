@@ -8,6 +8,7 @@
  */
 
 import type { Plugin, AuthKeeper, AuthFetch, FetchInterceptorOptions } from '../../types'
+import { reportRejection } from '../../utils/callback'
 
 /**
  * Fetch Interceptor API
@@ -113,8 +114,9 @@ export class FetchInterceptorPlugin implements Plugin {
         attempt++
       ) {
         // Call onUnauthorized callback
+        // (a sync throw rejects this fetch; an async rejection is reported)
         if (onUnauthorized) {
-          onUnauthorized(response)
+          reportRejection(onUnauthorized(response), this.kernel, 'network', 'onUnauthorized')
         }
 
         // Tokens already replaced since this request was sent (another

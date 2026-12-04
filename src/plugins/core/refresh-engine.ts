@@ -14,6 +14,7 @@ import {
   type AuthKeeper,
   type RefreshTokenFn,
 } from '../../types'
+import { notify } from '../../utils/callback'
 
 /** Minimum delay between two automatic refreshes (ms) */
 const MIN_REFRESH_INTERVAL = 1000
@@ -248,8 +249,10 @@ export class RefreshEnginePlugin implements Plugin {
     }
 
     // Call onRefreshStart callback
-    if (this.options.onRefreshStart) {
-      this.options.onRefreshStart()
+    // Callback errors are reported, they do not fail the refresh
+    const { onRefreshStart } = this.options
+    if (onRefreshStart) {
+      notify(this.kernel, 'refresh', 'onRefreshStart', () => onRefreshStart())
     }
 
     if (!refreshToken) {
@@ -304,8 +307,9 @@ export class RefreshEnginePlugin implements Plugin {
       })
 
       // Call onRefreshSuccess callback
-      if (this.options.onRefreshSuccess) {
-        this.options.onRefreshSuccess(newTokens)
+      const { onRefreshSuccess } = this.options
+      if (onRefreshSuccess) {
+        notify(this.kernel, 'refresh', 'onRefreshSuccess', () => onRefreshSuccess(newTokens))
       }
 
       // Schedule next refresh (only when auto-refresh is enabled on the kernel)
@@ -346,8 +350,9 @@ export class RefreshEnginePlugin implements Plugin {
       })
 
       // Call onRefreshError callback
-      if (this.options.onRefreshError) {
-        this.options.onRefreshError(authError)
+      const { onRefreshError } = this.options
+      if (onRefreshError) {
+        notify(this.kernel, 'refresh', 'onRefreshError', () => onRefreshError(authError))
       }
 
       throw authError

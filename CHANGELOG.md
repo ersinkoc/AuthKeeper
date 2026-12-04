@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An `onError` option that threw was thrown into the library code that reported the error: a storage failure during `setTokens()` made `setTokens()` throw and skipped the `login` event, and a failed refresh rejected with the handler's error instead of the `AuthError` (skipping `onRefreshError`). An `onError` that returned a rejecting promise caused an unhandled rejection. Errors from `onError` are now logged with `console.error` (`[AuthKeeper] Error in onError handler:`).
+- An `async` event handler (`auth.on(...)`) that rejected caused an unhandled promise rejection (which crashes Node by default); it is now logged like a handler that throws.
+- A throwing `onRefreshSuccess` (refresh engine) or `onSet` (token store) turned a successful refresh into a failure: the refresh was retried with the already-rotated refresh token and `refresh()` rejected, and the next automatic refresh was not scheduled. A throwing `onRefreshStart` prevented the refresh, and a throwing `onRefreshError` replaced the refresh error. These callbacks' errors (also async rejections, and `onClear`'s) are now emitted as an `error` event with code `CALLBACK_ERROR` and the original error as `cause` (logged when there is no `onError` and no `error` listener), and the refresh result is unaffected.
+- `createFetch({ onUnauthorized })`: an async callback that rejected caused an unhandled promise rejection; it is now reported as a `CALLBACK_ERROR` `error` event (context `network`). A synchronous throw still rejects the fetch.
+
 ## [1.6.3] - 2026-12-04
 
 ### Fixed

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-04
+
 ### Fixed
 
 - Options passed explicitly as `undefined` (typically forwarded unset by a wrapper) replaced their defaults: `createAuthKeeper({ autoRefresh: undefined })` or `configure({ autoRefresh: undefined })` turned automatic refresh off, so sessions expired instead of being refreshed, and `getOptions()` reported `undefined` for `autoRefresh` / `refreshThreshold`. An `undefined` option now keeps its default (or, in `configure()`, the current value).

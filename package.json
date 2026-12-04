@@ -1,6 +1,6 @@
 {
   "name": "@oxog/authkeeper",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "description": "Zero-dependency token & auth management toolkit with micro-kernel plugin architecture",
   "author": "Ersin KOÇ",
   "license": "MIT",

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `getCookie()` returned `Object.prototype` members for cookies that do not exist: `getCookie('constructor')` or `getCookie('toString')` returned a function instead of `null`, and `getCookie('__proto__')` returned `Object.prototype`. `parseCookies()` also dropped a cookie named `__proto__` (the assignment hit the prototype setter). Cookies are now stored as own properties and looked up by own key only.
+
 ## [1.6.2] - 2026-12-04
 
 ### Fixed

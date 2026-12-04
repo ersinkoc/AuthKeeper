@@ -45,7 +45,14 @@ export function parseCookies(cookieString: string): Record<string, string> {
     if (trimmedKey) {
       // Names are percent-encoded by serializeCookie, so decode them too.
       // A malformed (e.g. third-party) cookie must not make every lookup throw.
-      cookies[safeDecode(trimmedKey)] = safeDecode(value)
+      // defineProperty: a cookie named `__proto__` is kept as data instead of
+      // hitting the prototype setter
+      Object.defineProperty(cookies, safeDecode(trimmedKey), {
+        value: safeDecode(value),
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      })
     }
   })
 
@@ -81,7 +88,8 @@ export function getCookie(name: string): string | null {
   }
 
   const cookies = parseCookies(document.cookie)
-  return cookies[name] || null
+  // Own keys only: `constructor` or `toString` must not find Object.prototype members
+  return (Object.prototype.hasOwnProperty.call(cookies, name) && cookies[name]) || null
 }
 
 /**

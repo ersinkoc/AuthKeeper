@@ -120,6 +120,19 @@ describe('cookie utilities', () => {
       const value = getCookie('token')
       expect(value).toBeNull()
     })
+
+    it('should not return Object.prototype members for missing cookies', () => {
+      for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+        expect(getCookie(name)).toBeNull()
+      }
+    })
+
+    it('should read cookies named like Object.prototype members', () => {
+      document.cookie = '__proto__=p; constructor=c'
+      expect(getCookie('__proto__')).toBe('p')
+      expect(getCookie('constructor')).toBe('c')
+      expect(({} as Record<string, unknown>).p).toBeUndefined()
+    })
   })
 
   describe('serializeCookie()', () => {

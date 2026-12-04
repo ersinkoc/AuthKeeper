@@ -12,6 +12,7 @@
 import { AuthError, type StorageAdapter, type StorageType } from '../../types'
 import { getCookie, setCookie, deleteCookie, type CookieAttributes } from '../../utils/cookie'
 import { isStorageAvailable } from '../../utils/storage'
+import { withoutUndefined } from '../../utils/defined'
 import { createMemoryStorage } from './storage-memory'
 
 /**
@@ -85,7 +86,12 @@ export class CookieStorageAdapter implements StorageAdapter {
 
   constructor(options: CookieStorageOptions = {}) {
     this.prefix = options.prefix ?? 'authkeeper_'
-    this.attributes = { path: '/', secure: true, sameSite: 'strict', ...options.attributes }
+    this.attributes = {
+      path: '/',
+      secure: true,
+      sameSite: 'strict',
+      ...withoutUndefined(options.attributes ?? {}),
+    }
   }
 
   get(key: string): string | null {

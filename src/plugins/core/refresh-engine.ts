@@ -24,6 +24,21 @@ const MIN_REFRESH_INTERVAL = 1000
  */
 const MAX_TIMEOUT_DELAY = 2_147_483_647
 
+/**
+ * A refresh threshold must be a finite number of seconds: NaN or Infinity would
+ * make the refresh delay NaN / infinite, which setTimeout runs after ~1 ms, so
+ * every refreshed session would refresh again at once (a refresh storm).
+ */
+function checkThreshold(seconds: number): number {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) {
+    throw new AuthError(
+      'CONFIG_ERROR',
+      `refreshThreshold must be a finite number of seconds, got ${String(seconds)}`,
+    )
+  }
+  return seconds
+}
+
 /** Internal marker: the session changed while a refresh was in flight */
 class SupersededRefreshError extends Error {}
 
@@ -103,7 +118,7 @@ export class RefreshEnginePlugin implements Plugin {
     this.options = options
     this.refreshFn = options.refreshFn
     // `??` rather than `||`: 0 is a meaningful value for all three options
-    this.threshold = options.threshold ?? 60
+    this.threshold = checkThreshold(options.threshold ?? 60)
     this.maxRetries = options.maxRetries ?? 3
     this.retryDelay = options.retryDelay ?? 1000
   }
@@ -123,7 +138,7 @@ export class RefreshEnginePlugin implements Plugin {
         this.refreshFn = fn
       },
       setThreshold: (seconds: number) => {
-        this.threshold = seconds
+        this.threshold = checkThreshold(seconds)
       },
       setCoordinator: (coordinator: RefreshCoordinator | null) => {
         this.coordinator = coordinator

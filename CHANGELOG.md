@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Options passed explicitly as `undefined` (typically forwarded unset by a wrapper) replaced their defaults: `createAuthKeeper({ autoRefresh: undefined })` or `configure({ autoRefresh: undefined })` turned automatic refresh off, so sessions expired instead of being refreshed, and `getOptions()` reported `undefined` for `autoRefresh` / `refreshThreshold`. An `undefined` option now keeps its default (or, in `configure()`, the current value).
+- `CookieStorageAdapter` cookie `attributes` passed as `undefined` (e.g. `{ secure: isProd ? true : undefined }`) dropped the `Path=/`, `Secure` and `SameSite=Strict` defaults from the token cookies. `undefined` attributes now keep their defaults; explicit values (including `secure: false`) still replace them.
+- A non-finite `refreshThreshold` (`NaN`, e.g. `Number()` of an unset environment variable, or `Infinity`) made the refresh delay invalid, which timers run after ~1 ms, so every refreshed session refreshed again at once and the refresh endpoint was called about a thousand times a second. `createAuthKeeper()` and `configure()` now reject it with an `AuthError` (`CONFIG_ERROR`).
+
 ## [1.6.1] - 2026-12-03
 
 ### Fixed

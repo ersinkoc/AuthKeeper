@@ -6,6 +6,7 @@
  */
 
 import { EventBus } from './event-bus'
+import { withoutUndefined } from '../utils/defined'
 import { PluginRegistry } from './plugin-registry'
 import { TabSync, describeSyncScope, type SyncMessage } from './tab-sync'
 import {
@@ -83,7 +84,7 @@ export class AuthKeeperKernel implements AuthKeeper {
     this.options = {
       autoRefresh: true,
       refreshThreshold: 60,
-      ...options,
+      ...withoutUndefined(options),
     }
 
     this.pluginRegistry = new PluginRegistry()
@@ -539,7 +540,7 @@ export class AuthKeeperKernel implements AuthKeeper {
   configure(options: Partial<KernelOptions>): void {
     this.options = {
       ...this.options,
-      ...options,
+      ...withoutUndefined(options),
     }
 
     if (options.syncTabs !== undefined) {

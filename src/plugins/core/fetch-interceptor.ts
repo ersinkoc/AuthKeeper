@@ -107,6 +107,11 @@ export class FetchInterceptorPlugin implements Plugin {
         headers,
       })
 
+      // No retry configured: still tell the app about the 401
+      if (!canRetry && response.status === 401 && onUnauthorized) {
+        reportRejection(onUnauthorized(response), this.kernel, 'network', 'onUnauthorized')
+      }
+
       // Handle 401: refresh the tokens and retry, up to maxRetries times
       for (
         let attempt = 0;

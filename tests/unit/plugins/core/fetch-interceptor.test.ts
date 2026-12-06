@@ -354,6 +354,31 @@ describe('FetchInterceptorPlugin', () => {
       expect(onUnauthorized.mock.calls[0][0].status).toBe(401)
     })
 
+    it('calls onUnauthorized on 401 when retrying is off (retry401: false or maxRetries: 0)', async () => {
+      for (const options of [{ retry401: false }, { maxRetries: 0 }]) {
+        const onUnauthorized = vi.fn()
+        mockFetch.mockResolvedValueOnce(createMockResponse(401))
+
+        const authFetch = api.createFetch({ ...options, onUnauthorized })
+        const response = await authFetch('https://api.example.com/users')
+
+        expect(response.status).toBe(401)
+        expect(onUnauthorized).toHaveBeenCalledTimes(1)
+        expect(onUnauthorized.mock.calls[0][0].status).toBe(401)
+        expect(mockKernel.refresh).not.toHaveBeenCalled()
+      }
+    })
+
+    it('does not call onUnauthorized when retrying is off and the response is not 401', async () => {
+      const onUnauthorized = vi.fn()
+      mockFetch.mockResolvedValueOnce(createMockResponse(403))
+
+      const authFetch = api.createFetch({ retry401: false, onUnauthorized })
+      await authFetch('https://api.example.com/users')
+
+      expect(onUnauthorized).not.toHaveBeenCalled()
+    })
+
     it('should return original 401 when refresh fails', async () => {
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       const originalResponse = createMockResponse(401)

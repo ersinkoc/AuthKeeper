@@ -445,7 +445,7 @@ export interface FetchInterceptorOptions {
   includeUrls?: (string | RegExp)[]
   /** Exclude auth header for these URLs */
   excludeUrls?: (string | RegExp)[]
-  /** Callback on 401 response */
+  /** Called with the 401 response, before the refresh-and-retry (or when retrying is off) */
   onUnauthorized?: (response: Response) => void
   /** Retry on 401 after refresh (default: true) */
   retry401?: boolean
